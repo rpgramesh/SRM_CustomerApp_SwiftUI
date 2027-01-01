@@ -9,6 +9,8 @@ enum DN {
     static let ink = Color(red: 0.11, green: 0.14, blue: 0.12)
     static let muted = Color(red: 0.42, green: 0.45, blue: 0.43)
     static let cardRadius: CGFloat = 20
+    // Visible build marker: proves the parity build is the one running.
+    static let buildMarker = "Parity build 2"
 }
 
 func aud(_ value: Double) -> String {
@@ -216,6 +218,7 @@ struct BranchBar: View {
                 Text("Delhi Nights - \(store.branch.name)")
                     .font(.subheadline.bold()).foregroundStyle(.white)
                 Spacer()
+                Text(DN.buildMarker).font(.caption2.bold()).foregroundStyle(DN.gold)
                 Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(DN.gold)
             }
             .padding(.horizontal, 16).padding(.vertical, 11)
