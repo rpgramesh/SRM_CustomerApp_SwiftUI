@@ -1,0 +1,200 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+/* Begin PBXBuildFile section */
+		CE2B1DE4B300719F7D5AD1AF /* DelhiNightsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF836A46CD6467A4F94DC92D /* DelhiNightsApp.swift */; };
+		2A9F6EA387F1708B7B1528F5 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB9F140373739FFE8D5D417C /* Models.swift */; };
+		B3890D040E1BFC28FC0DCDB1 /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC0EE8D283D48D233735FA9 /* AppStore.swift */; };
+		5D0DFD7861447346C8522705 /* FirebaseConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = E549B99D2DB785D15CF10F18 /* FirebaseConfig.swift */; };
+		C7CE3033CFB625640082CB5D /* FirestoreREST.swift in Sources */ = {isa = PBXBuildFile; fileRef = C054B7A29B56F2C829A06E57 /* FirestoreREST.swift */; };
+		1BCF6048F9EBCAAF971B521F /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 769552F5C28D73628FB9ECFB /* Theme.swift */; };
+		88F9B04DC299D3E4F857F914 /* CartCheckoutViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72A65BE65F9F5B9DE80893B7 /* CartCheckoutViews.swift */; };
+		DA5EE3B1EEB73AA063D4EA9C /* HomeMenuViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 427B8728CE56EF0D9E8F650B /* HomeMenuViews.swift */; };
+		FB6959A60BD9E3325C8F165E /* ReserveOffersOrdersViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE3AD29044BE2ED4D87CE555 /* ReserveOffersOrdersViews.swift */; };
+		A84EC87BA964B92FE381B8F9 /* SplashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43444B2AFBF5AC8091F1C8ED /* SplashView.swift */; };
+		864E182E936D3C19BF93E064 /* VoiceMoreViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F252D454439844350BAA3E76 /* VoiceMoreViews.swift */; };
+/* End PBXBuildFile section */
+/* Begin PBXFileReference section */
+		D2A57DC1D883FD21FB995169 /* DelhiNightsSwiftUI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DelhiNightsSwiftUI.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FF836A46CD6467A4F94DC92D /* DelhiNightsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DelhiNightsApp.swift"; sourceTree = "<group>"; };
+		EB9F140373739FFE8D5D417C /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Models/Models.swift"; sourceTree = "<group>"; };
+		EFC0EE8D283D48D233735FA9 /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Services/AppStore.swift"; sourceTree = "<group>"; };
+		E549B99D2DB785D15CF10F18 /* FirebaseConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Services/FirebaseConfig.swift"; sourceTree = "<group>"; };
+		C054B7A29B56F2C829A06E57 /* FirestoreREST.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Services/FirestoreREST.swift"; sourceTree = "<group>"; };
+		769552F5C28D73628FB9ECFB /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Theme/Theme.swift"; sourceTree = "<group>"; };
+		72A65BE65F9F5B9DE80893B7 /* CartCheckoutViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/CartCheckoutViews.swift"; sourceTree = "<group>"; };
+		427B8728CE56EF0D9E8F650B /* HomeMenuViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/HomeMenuViews.swift"; sourceTree = "<group>"; };
+		DE3AD29044BE2ED4D87CE555 /* ReserveOffersOrdersViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/ReserveOffersOrdersViews.swift"; sourceTree = "<group>"; };
+		43444B2AFBF5AC8091F1C8ED /* SplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/SplashView.swift"; sourceTree = "<group>"; };
+		F252D454439844350BAA3E76 /* VoiceMoreViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/VoiceMoreViews.swift"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+/* Begin PBXGroup section */
+		DB0F6F37EBEB6EA094891243 = {
+			isa = PBXGroup;
+			children = (
+				D8DBA3F9900DD17689CA0C4D /* DelhiNightsSwiftUI */,
+				A8CBE22D73EBCC4E5F27B59C /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D8DBA3F9900DD17689CA0C4D /* DelhiNightsSwiftUI */ = {
+			isa = PBXGroup;
+			children = (
+				FF836A46CD6467A4F94DC92D /* DelhiNightsApp.swift */,
+				EB9F140373739FFE8D5D417C /* Models.swift */,
+				EFC0EE8D283D48D233735FA9 /* AppStore.swift */,
+				E549B99D2DB785D15CF10F18 /* FirebaseConfig.swift */,
+				C054B7A29B56F2C829A06E57 /* FirestoreREST.swift */,
+				769552F5C28D73628FB9ECFB /* Theme.swift */,
+				72A65BE65F9F5B9DE80893B7 /* CartCheckoutViews.swift */,
+				427B8728CE56EF0D9E8F650B /* HomeMenuViews.swift */,
+				DE3AD29044BE2ED4D87CE555 /* ReserveOffersOrdersViews.swift */,
+				43444B2AFBF5AC8091F1C8ED /* SplashView.swift */,
+				F252D454439844350BAA3E76 /* VoiceMoreViews.swift */,
+			);
+			path = DelhiNightsSwiftUI;
+			sourceTree = "<group>";
+		};
+		A8CBE22D73EBCC4E5F27B59C /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D2A57DC1D883FD21FB995169 /* DelhiNightsSwiftUI.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+/* Begin PBXNativeTarget section */
+		42AEFBAE01D2DFD981F7DA7D /* DelhiNightsSwiftUI */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 31E2E789B400B328045AA5CA;
+			buildPhases = (
+				F2AB5FB218DA8B84623F4557 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DelhiNightsSwiftUI;
+			productName = DelhiNightsSwiftUI;
+			productReference = D2A57DC1D883FD21FB995169 /* DelhiNightsSwiftUI.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+/* Begin PBXProject section */
+		4DC844ABCCFC0D132D087C1C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					42AEFBAE01D2DFD981F7DA7D = { CreatedOnToolsVersion = 16.0; };
+				};
+			};
+			buildConfigurationList = 01076EBF22530E406F54B419;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = ( en, Base );
+			mainGroup = DB0F6F37EBEB6EA094891243;
+			productRefGroup = A8CBE22D73EBCC4E5F27B59C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				42AEFBAE01D2DFD981F7DA7D /* DelhiNightsSwiftUI */,
+			);
+		};
+/* End PBXProject section */
+/* Begin PBXSourcesBuildPhase section */
+		F2AB5FB218DA8B84623F4557 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CE2B1DE4B300719F7D5AD1AF /* DelhiNightsApp.swift in Sources */,
+				2A9F6EA387F1708B7B1528F5 /* Models.swift in Sources */,
+				B3890D040E1BFC28FC0DCDB1 /* AppStore.swift in Sources */,
+				5D0DFD7861447346C8522705 /* FirebaseConfig.swift in Sources */,
+				C7CE3033CFB625640082CB5D /* FirestoreREST.swift in Sources */,
+				1BCF6048F9EBCAAF971B521F /* Theme.swift in Sources */,
+				88F9B04DC299D3E4F857F914 /* CartCheckoutViews.swift in Sources */,
+				DA5EE3B1EEB73AA063D4EA9C /* HomeMenuViews.swift in Sources */,
+				FB6959A60BD9E3325C8F165E /* ReserveOffersOrdersViews.swift in Sources */,
+				A84EC87BA964B92FE381B8F9 /* SplashView.swift in Sources */,
+				864E182E936D3C19BF93E064 /* VoiceMoreViews.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+/* Begin XCBuildConfiguration section */
+		6B63231EF76DC16FCB64FCD4 /* Debug */ = { isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO; SUPPORTS_MACCATALYST = NO; SWIFT_VERSION = 5.0; USE_HEADERMAP = NO; }; name = Debug; };
+		8D7C3CFCAAB5293310811055 /* Release */ = { isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO; SUPPORTS_MACCATALYST = NO; SWIFT_VERSION = 5.0; USE_HEADERMAP = NO; }; name = Release; };
+		786431B8A66CBB521AD7A72A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = "";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Delhi Nights uses the microphone for voice ordering.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Delhi Nights uses speech recognition for voice ordering.";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.delhinights.restaurantapp.swiftui;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+				USE_HEADERMAP = NO;
+			};
+			name = Debug;
+		};
+		9B2E4575D677B9A7C870277B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = "";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Delhi Nights uses the microphone for voice ordering.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Delhi Nights uses speech recognition for voice ordering.";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.delhinights.restaurantapp.swiftui;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+				USE_HEADERMAP = NO;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+/* Begin XCConfigurationList section */
+		01076EBF22530E406F54B419 = { isa = XCConfigurationList; buildConfigurations = ( 6B63231EF76DC16FCB64FCD4, 8D7C3CFCAAB5293310811055 ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		31E2E789B400B328045AA5CA = { isa = XCConfigurationList; buildConfigurations = ( 786431B8A66CBB521AD7A72A, 9B2E4575D677B9A7C870277B ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+	};
+	rootObject = 4DC844ABCCFC0D132D087C1C /* Project object */;
+}
