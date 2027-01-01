@@ -252,7 +252,7 @@ struct PaymentView: View {
                     }
                     methodRow(id: "card", label: "Visa •••• 0006 · Expires 12/34 (sample saved card)", system: "creditcard.fill")
                     methodRow(id: "counter", label: "Pay at Counter", system: "banknote.fill")
-                    Text("Stripe test mode. Native Stripe iOS wiring is pending, so Pay now places a trial order only - no live money.")
+                    Text(store.firebaseConfigured ? (store.isSignedIn ? "Signed in: order writes live to Firestore orders for Admin. Stripe native is pending, card is test only - no live money." : "Sign in from Profile first so the order reaches Admin.") : "Firebase setup pending (real GoogleService-Info.plist). Trial order only. Stripe native pending - no live money.")
                         .font(.caption2).foregroundStyle(DN.muted)
                 }
                 .padding(15)
@@ -260,9 +260,11 @@ struct PaymentView: View {
             .background(Color(red: 0.99, green: 0.96, blue: 0.93))
 
             Button {
-                placed = store.placePickupOrder(
-                    pickupTime: pickup,
-                    paymentMethod: method == "card" ? "Card (test)" : "Pay at Counter")
+                Task {
+                    placed = await store.placePickupOrder(
+                        pickupTime: pickup,
+                        paymentMethod: method == "card" ? "Card (test)" : "Pay at Counter")
+                }
             } label: {
                 HStack {
                     Label("Pay now", systemImage: "lock.fill").fontWeight(.bold)

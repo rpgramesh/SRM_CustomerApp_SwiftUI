@@ -17,6 +17,12 @@
 		A84EC87BA964B92FE381B8F9 /* SplashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43444B2AFBF5AC8091F1C8ED /* SplashView.swift */; };
 		864E182E936D3C19BF93E064 /* VoiceMoreViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F252D454439844350BAA3E76 /* VoiceMoreViews.swift */; };
 		AA11BB22CC33DD44EE55FF66 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE55FF77 /* Assets.xcassets */; };
+		FB00000000000000000000B1 /* FirebaseService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB00000000000000000000F1 /* FirebaseService.swift */; };
+		FB00000000000000000000B2 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = FB00000000000000000000F2 /* GoogleService-Info.plist */; };
+		FB00000000000000000000B3 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = FB00000000000000000000P1 /* FirebaseAuth */; };
+		FB00000000000000000000B4 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = FB00000000000000000000P2 /* FirebaseFirestore */; };
+		FB00000000000000000000B5 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = FB00000000000000000000P3 /* FirebaseCore */; };
+		FB00000000000000000000B6 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = FB00000000000000000000P4 /* GoogleSignIn */; };
 /* End PBXBuildFile section */
 /* Begin PBXFileReference section */
 		D2A57DC1D883FD21FB995169 /* DelhiNightsSwiftUI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DelhiNightsSwiftUI.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -32,7 +38,24 @@
 		43444B2AFBF5AC8091F1C8ED /* SplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/SplashView.swift"; sourceTree = "<group>"; };
 		F252D454439844350BAA3E76 /* VoiceMoreViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/VoiceMoreViews.swift"; sourceTree = "<group>"; };
 		AA11BB22CC33DD44EE55FF77 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
+		FB00000000000000000000F1 /* FirebaseService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Services/FirebaseService.swift"; sourceTree = "<group>"; };
+		FB00000000000000000000F2 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
+		FB00000000000000000000F3 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		FB00000000000000000000A1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FB00000000000000000000B3 /* FirebaseAuth in Frameworks */,
+				FB00000000000000000000B4 /* FirebaseFirestore in Frameworks */,
+				FB00000000000000000000B5 /* FirebaseCore in Frameworks */,
+				FB00000000000000000000B6 /* GoogleSignIn in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 /* Begin PBXGroup section */
 		DB0F6F37EBEB6EA094891243 = {
 			isa = PBXGroup;
@@ -56,6 +79,10 @@
 				DE3AD29044BE2ED4D87CE555 /* ReserveOffersOrdersViews.swift */,
 				43444B2AFBF5AC8091F1C8ED /* SplashView.swift */,
 				F252D454439844350BAA3E76 /* VoiceMoreViews.swift */,
+				FB00000000000000000000F1 /* FirebaseService.swift */,
+				FB00000000000000000000F2 /* GoogleService-Info.plist */,
+				FB00000000000000000000F3 /* Info.plist */,
+				AA11BB22CC33DD44EE55FF77 /* Assets.xcassets */,
 			);
 			path = DelhiNightsSwiftUI;
 			sourceTree = "<group>";
@@ -75,6 +102,7 @@
 			buildConfigurationList = 31E2E789B400B328045AA5CA;
 			buildPhases = (
 				F2AB5FB218DA8B84623F4557 /* Sources */,
+				FB00000000000000000000A1 /* Frameworks */,
 				AA11BB22CC33DD44EE55FF88 /* Resources */,
 			);
 			buildRules = (
@@ -82,6 +110,12 @@
 			dependencies = (
 			);
 			name = DelhiNightsSwiftUI;
+			packageProductDependencies = (
+				FB00000000000000000000P1 /* FirebaseAuth */,
+				FB00000000000000000000P2 /* FirebaseFirestore */,
+				FB00000000000000000000P3 /* FirebaseCore */,
+				FB00000000000000000000P4 /* GoogleSignIn */,
+			);
 			productName = DelhiNightsSwiftUI;
 			productReference = D2A57DC1D883FD21FB995169 /* DelhiNightsSwiftUI.app */;
 			productType = "com.apple.product-type.application";
@@ -104,6 +138,10 @@
 			hasScannedForEncodings = 0;
 			knownRegions = ( en, Base );
 			mainGroup = DB0F6F37EBEB6EA094891243;
+			packageReferences = (
+				FB00000000000000000000R1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				FB00000000000000000000R2 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+			);
 			productRefGroup = A8CBE22D73EBCC4E5F27B59C /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -128,6 +166,7 @@
 				FB6959A60BD9E3325C8F165E /* ReserveOffersOrdersViews.swift in Sources */,
 				A84EC87BA964B92FE381B8F9 /* SplashView.swift in Sources */,
 				864E182E936D3C19BF93E064 /* VoiceMoreViews.swift in Sources */,
+				FB00000000000000000000B1 /* FirebaseService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -138,10 +177,53 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA11BB22CC33DD44EE55FF66 /* Assets.xcassets in Resources */,
+				FB00000000000000000000B2 /* GoogleService-Info.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+/* Begin XCRemoteSwiftPackageReference section */
+		FB00000000000000000000R1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 11.0.0;
+			};
+		};
+		FB00000000000000000000R2 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 8.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		FB00000000000000000000P1 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = FB00000000000000000000R1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		FB00000000000000000000P2 /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = FB00000000000000000000R1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
+		};
+		FB00000000000000000000P3 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = FB00000000000000000000R1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		FB00000000000000000000P4 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = FB00000000000000000000R2 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+/* End XCSwiftPackageProductDependency section */
+
 /* Begin XCBuildConfiguration section */
 		6B63231EF76DC16FCB64FCD4 /* Debug */ = { isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO; SUPPORTS_MACCATALYST = NO; SWIFT_VERSION = 5.0; USE_HEADERMAP = NO; }; name = Debug; };
 		8D7C3CFCAAB5293310811055 /* Release */ = { isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO; SUPPORTS_MACCATALYST = NO; SWIFT_VERSION = 5.0; USE_HEADERMAP = NO; }; name = Release; };
@@ -151,7 +233,8 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DelhiNightsSwiftUI/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = "";
@@ -180,7 +263,8 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DelhiNightsSwiftUI/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = "";

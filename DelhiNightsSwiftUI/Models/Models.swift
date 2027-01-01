@@ -65,7 +65,7 @@ enum OrderStatus: String, Codable, CaseIterable {
 }
 
 struct Order: Identifiable, Codable {
-    let id: String
+    var id: String
     var branchId: String
     var items: [OrderItem]
     var total: Double

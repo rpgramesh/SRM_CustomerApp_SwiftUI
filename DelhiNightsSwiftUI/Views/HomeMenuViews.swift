@@ -158,7 +158,7 @@ struct HomeView: View {
                     .padding(.horizontal, 2).padding(.vertical, 2)
                 }
                 if store.usingSampleMenu {
-                    Label("Sample menu matching Flutter. Live 180-item menu loads after Firebase iOS config.",
+                    Label(store.firebaseConfigured ? "Live menu from Firestore menuItems (delhinightsapps)." : "Sample menu. Add the real GoogleService-Info.plist for the live menu.",
                           systemImage: "info.circle.fill")
                         .font(.caption2).foregroundStyle(DN.muted)
                 }

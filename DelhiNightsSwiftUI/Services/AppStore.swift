@@ -30,12 +30,64 @@ final class AppStore: ObservableObject {
     @Published var customerMobile: String = ""
     @Published var appliedPromo: Promo? = nil
     @Published var lastMessage: String? = nil
+    // Firebase (delhinightsapps). Live only with the real
+    // GoogleService-Info.plist for this bundle id; sample otherwise.
+    @Published var firebaseConfigured = false
+    @Published var firebaseSetupProblem = ""
+    @Published var signedInEmail: String? = nil
+    @Published var signedInName: String = ""
+    var isSignedIn: Bool { signedInEmail != nil }
+    private let firebase = FirebaseService.shared
 
     init() {
         let saved = UserDefaults.standard.string(forKey: "selected_branch_id")
         branch = Branch.all.first(where: { $0.id == saved }) ?? Branch.all[0]
         loadLocal()
         if orders.isEmpty { orders = SampleData.sampleOrders() }
+        startFirebase()
+    }
+
+    private func startFirebase() {
+        firebase.onUser = { [weak self] user in
+            self?.signedInEmail = user?.email
+            self?.signedInName = user?.displayName ?? ""
+            if user == nil, self?.firebaseConfigured == true {
+                self?.orders = SampleData.sampleOrders()
+            }
+        }
+        firebase.onMenu = { [weak self] items in
+            self?.menu = items
+            self?.usingSampleMenu = false
+        }
+        firebase.onOrders = { [weak self] live in
+            self?.orders = live
+        }
+        firebase.onProfile = { [weak self] name, mobile, points in
+            if !name.isEmpty { self?.customerName = name }
+            if !mobile.isEmpty { self?.customerMobile = mobile }
+            if let points { self?.rewardPoints = points }
+        }
+        firebase.onError = { [weak self] message in self?.lastMessage = message }
+        firebase.start()
+        firebaseConfigured = firebase.configured
+        firebaseSetupProblem = firebase.setupProblem
+    }
+
+    func signIn(email: String, password: String) async {
+        do { try await firebase.signIn(email: email, password: password); lastMessage = "Signed in" }
+        catch { lastMessage = error.localizedDescription }
+    }
+    func createAccount(email: String, password: String) async {
+        do { try await firebase.createAccount(email: email, password: password); lastMessage = "Account created" }
+        catch { lastMessage = error.localizedDescription }
+    }
+    func signInWithGoogle() async {
+        do { try await firebase.signInWithGoogle(); lastMessage = "Signed in with Google" }
+        catch { lastMessage = error.localizedDescription }
+    }
+    func signOut() {
+        do { try firebase.signOut(); lastMessage = "Signed out" }
+        catch { lastMessage = error.localizedDescription }
     }
 
     var categories: [String] {
@@ -99,12 +151,14 @@ final class AppStore: ObservableObject {
 
     func removePromo() { appliedPromo = nil }
 
-    /// Local pickup order. Firestore write to the shared `orders`
-    /// collection + Stripe confirmation are the next wiring steps
-    /// (see PARITY.md). Rewards: earn 1 pt/A$1, redeem 200 pts = A$10.
-    func placePickupOrder(pickupTime: Date, paymentMethod: String) -> Order {
-        let order = Order(
-            id: "DN-" + String(Int(Date().timeIntervalSince1970) % 100000),
+    /// Pickup order. Signed in + Firebase configured: writes to the
+    /// shared Firestore `orders` collection with Flutter field names,
+    /// so Admin sees it. Otherwise a labelled local trial order.
+    /// Returns nil on a live-write failure (cart is kept).
+    func placePickupOrder(pickupTime: Date, paymentMethod: String) async -> Order? {
+        let localId = "DN-" + String(Int(Date().timeIntervalSince1970) % 100000)
+        var order = Order(
+            id: localId,
             branchId: branch.id,
             items: cart.map { OrderItem(name: $0.item.name, price: $0.item.price, quantity: $0.quantity, imageURL: $0.item.imageURL, emoji: $0.item.emoji) },
             total: total,
@@ -113,6 +167,46 @@ final class AppStore: ObservableObject {
             paymentMethod: paymentMethod,
             createdAt: Date()
         )
+        if firebaseConfigured && isSignedIn {
+            let uid = FirebaseService.shared.currentUser?.uid ?? ""
+            let data: [String: Any] = [
+                "customerId": uid,
+                "userId": uid,
+                "customerName": customerName.isEmpty ? signedInName : customerName,
+                "customerEmail": signedInEmail ?? "",
+                "customerPhone": customerMobile,
+                "customerAddress": "",
+                "branchId": branch.id,
+                "orderType": "pickup",
+                "items": cart.map { line -> [String: Any] in
+                    ["name": line.item.name, "price": line.item.price,
+                     "quantity": line.quantity, "imageUrl": line.item.imageURL ?? ""]
+                },
+                "subtotal": subtotal,
+                "promoCode": appliedPromo?.id ?? "",
+                "promoDiscount": promoDiscount,
+                "memberMoneyDiscount": rewardsDiscount,
+                "giftCardDiscount": giftDiscount,
+                "deliveryFee": 0,
+                "totalAmount": total,
+                "total": total,
+                "status": "pending",
+                "paymentMethod": paymentMethod,
+                "paymentStatus": paymentMethod == "Pay at Counter" ? "pay_at_counter" : "test_pending_stripe",
+                "orderTime": Date(),
+                "pickupTime": pickupTime,
+                "source": "ios_swiftui"
+            ]
+            do {
+                order.id = try await firebase.placeOrder(data)
+            } catch {
+                lastMessage = "Order not sent to Admin: \(error.localizedDescription)"
+                return nil
+            }
+        } else if firebaseConfigured && !isSignedIn {
+            lastMessage = "Sign in first so the order reaches Admin. Cart kept."
+            return nil
+        }
         orders.insert(order, at: 0)
         if rewardsDiscount > 0 { rewardPoints -= 200 }
         rewardPoints += Int(subtotal)
@@ -122,6 +216,46 @@ final class AppStore: ObservableObject {
         useRewards = false
         saveLocal()
         return order
+    }
+
+    /// Table reservation. Signed in + configured: writes `reservations`
+    /// with Flutter field names. Table choice/locks still pending.
+    func reserveTable(date: Date, guests: Int, durationHours: Double, payment: String) async -> Bool {
+        if firebaseConfigured && isSignedIn {
+            let uid = FirebaseService.shared.currentUser?.uid ?? ""
+            let fmt = DateFormatter(); fmt.dateFormat = "yyyy-MM-dd"
+            let timeFmt = DateFormatter(); timeFmt.dateFormat = "HH:mm"
+            let data: [String: Any] = [
+                "userId": uid,
+                "customerName": customerName.isEmpty ? signedInName : customerName,
+                "customerEmail": signedInEmail ?? "",
+                "customerPhone": customerMobile,
+                "branchId": branch.id,
+                "date": fmt.string(from: date),
+                "time": timeFmt.string(from: date),
+                "reservationAt": date,
+                "partySize": guests,
+                "durationMinutes": Int(durationHours * 60),
+                "paymentMethod": payment,
+                "paymentStatus": payment == "Pay at Counter" ? "pay_at_counter" : "test_pending_stripe",
+                "status": "pending",
+                "items": cart.map { line -> [String: Any] in
+                    ["name": line.item.name, "price": line.item.price, "quantity": line.quantity]
+                },
+                "itemsTotal": subtotal,
+                "payableTotal": total,
+                "source": "ios_swiftui",
+                "createdAt": Date(),
+                "updatedAt": Date()
+            ]
+            do { _ = try await firebase.placeReservation(data); return true }
+            catch { lastMessage = "Reservation not sent: \(error.localizedDescription)"; return false }
+        }
+        if firebaseConfigured && !isSignedIn {
+            lastMessage = "Sign in first so the reservation reaches Admin."
+            return false
+        }
+        return true // sample mode, labelled in UI
     }
 
     func reorder(items: [(OrderItem, Int)]) {
@@ -170,5 +304,8 @@ final class AppStore: ObservableObject {
         customerMobile = saved.mobile
     }
 
-    func saveProfile() { saveLocal() }
+    func saveProfile() {
+        saveLocal()
+        Task { await firebase.saveProfile(name: customerName, mobile: customerMobile) }
+    }
 }

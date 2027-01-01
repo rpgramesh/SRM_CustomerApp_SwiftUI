@@ -80,6 +80,8 @@ struct QRInfoView: View {
 struct ProfileView: View {
     @EnvironmentObject var store: AppStore
     @Environment(\.dismiss) var dismiss
+    @State private var email = ""
+    @State private var password = ""
     var body: some View {
         List {
             Section("My details") {
@@ -88,13 +90,37 @@ struct ProfileView: View {
                 Button("Save details") { store.saveProfile(); store.lastMessage = "Details saved" }
             }
             Section("Sign in") {
-                Label("Google / Apple / email sign-in - setup pending", systemImage: "person.crop.circle.badge.clock")
-                    .foregroundStyle(DN.muted)
-                Text("Live sign-in needs Firebase Auth wiring. Cart, favourites and rewards work on this device meanwhile.")
-                    .font(.caption).foregroundStyle(DN.muted)
+                if !store.firebaseConfigured {
+                    Label("Firebase setup pending", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                    Text(store.firebaseSetupProblem)
+                        .font(.caption).foregroundStyle(DN.muted)
+                    Text("Firebase Console delhinightsapps -> Add app -> iOS -> bundle com.delhinights.restaurantapp.swiftui -> download GoogleService-Info.plist -> replace the placeholder in Xcode. Steps in README.")
+                        .font(.caption).foregroundStyle(DN.muted)
+                } else if let signedIn = store.signedInEmail {
+                    Label(signedIn, systemImage: "person.crop.circle.fill.badge.checkmark")
+                    Button("Sign out", role: .destructive) { store.signOut() }
+                } else {
+                    TextField("Email", text: $email)
+                        .keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                    SecureField("Password", text: $password)
+                    Button("Sign in with email") {
+                        Task { await store.signIn(email: email, password: password) }
+                    }
+                    Button("Create account") {
+                        Task { await store.createAccount(email: email, password: password) }
+                    }
+                    Button {
+                        Task { await store.signInWithGoogle() }
+                    } label: {
+                        Label("Continue with Google", systemImage: "g.circle.fill")
+                    }
+                    Text("Apple sign-in pending (needs Apple Developer + Firebase Apple provider).")
+                        .font(.caption).foregroundStyle(DN.muted)
+                }
             }
             Section("Rewards") {
-                Text("\(store.rewardPoints) points · \(aud(store.memberMoney)) member money (sample account)")
+                Text("\(store.rewardPoints) points · \(aud(store.memberMoney)) member money\(store.isSignedIn ? "" : " (sample account)")")
             }
         }
         .navigationTitle("Profile")

@@ -43,22 +43,52 @@ It is NOT yet full parity - see `PARITY.md` for done vs pending, honestly.
 7. Send a short screen recording of splash, menu tilt, bag and voice -
    a screenshot cannot judge animation.
 
-No packages to install for this build. iOS 17+.
+First open resolves Swift packages automatically (Firebase Auth/Firestore/Core + GoogleSignIn). iOS 17+. Keep internet on for the first package download.
 
-## Connect the live Firebase menu (next step)
+## Firebase integration (delhinightsapps) - setup steps
 
-1. Firebase Console -> project `delhinightsapps` -> Add app -> iOS.
-2. Bundle ID: `com.delhinights.restaurantapp.swiftui`
-3. Copy the API key + App ID into
-   `DelhiNightsSwiftUI/Services/FirebaseConfig.swift`
-   (replace the two `REPLACE_...` placeholders).
-4. Run again. The app reads the live `menuItems` collection over
-   Firestore REST and the "Sample menu" note disappears.
+Code is wired: Firebase Auth (Google + email/password), Firestore live
+`menuItems` listener, signed-in customer `orders` listener
+(`customerId` == uid), order + reservation writes with the same field
+names Flutter/Admin use, profile in `users/{uid}`, rewards from
+`user_loyalty_data/{uid}` (`availablePoints`). It activates only with
+the REAL plist for this bundle id. The old Flutter iOS plist cannot be
+reused: its bundle id is `com.example.restaurantApp` and it has no
+CLIENT_ID, so Google sign-in would fail.
+
+One-time setup (Ramesh, 5 minutes):
+
+1. Firebase Console -> project `delhinightsapps` -> Project settings ->
+   Your apps -> Add app -> iOS.
+2. Apple bundle ID: `com.delhinights.restaurantapp.swiftui`
+   App nickname: Delhi Nights SwiftUI. Register app.
+3. Download `GoogleService-Info.plist`.
+4. In Xcode replace `DelhiNightsSwiftUI/GoogleService-Info.plist`
+   (placeholder template) with the downloaded file. Keep the same name
+   and target membership ticked.
+5. Open the downloaded plist, copy `REVERSED_CLIENT_ID`
+   (starts `com.googleusercontent.apps.`), paste it into
+   `DelhiNightsSwiftUI/Info.plist` replacing
+   `REPLACE_WITH_REVERSED_CLIENT_ID` (URL scheme for Google sign-in).
+6. Firebase Console -> Authentication -> Sign-in method: confirm
+   Google and Email/Password are enabled (already enabled for Flutter).
+7. Run in Xcode (iPhone Simulator). First run downloads the Firebase +
+   GoogleSignIn packages. Home should say "Live menu from Firestore",
+   Profile should offer email + Google sign-in.
+8. Test: sign in, add a dish, Pay at Counter -> check Admin Orders
+   shows it; Reserve Table -> check Admin Reservations.
+
+If the plist is still the placeholder, the app stays in labelled
+sample mode and Profile shows the exact setup problem - it never
+crashes on the placeholder.
+
+Pending honestly: Apple sign-in (Apple Developer + Firebase Apple
+provider), Stripe native/saved cards (test server only, no live
+money), FCM push (APNs + Blaze), table locks/QR scanner, gift/referral
+logic, special_deals live (rules publish), TestFlight.
 
 Never put a Stripe secret key, service-account JSON or server secret in
-this repo or the app. Card payment stays on the existing Stripe TEST
-server (`delhinights-payments.vercel.app/delhi`) - native Stripe iOS SDK
-wiring is a later phase, Pay at Counter works now. No live money.
+this repo or the app.
 
 ## Logo / icon
 
@@ -72,8 +102,10 @@ yet because this build was prepared without the binary asset.
 - `Views/` - Splash, Home/Menu, Cart/Checkout, Reserve/Offers/Orders, Voice/More
 - `Models/Models.swift` - Branch, MenuItem, Cart, Order, sample data (labelled)
 - `Services/AppStore.swift` - state, cart, promo, rewards, persistence
-- `Services/FirestoreREST.swift` - live menu reader, defensive parsing
-- `Services/FirebaseConfig.swift` - placeholders only, safe to commit
+- `Services/FirebaseService.swift` - Firebase Auth/Firestore/Google sign-in
+- `GoogleService-Info.plist` - placeholder template, replace with real file
+- `Services/FirestoreREST.swift` - legacy REST reader (unused)
+- `Services/FirebaseConfig.swift` - project constants, safe to commit
 - `Theme/Theme.swift` - colours, 3D tilt, cards, tiny icons
 
 ## 1 Jan 2027 parity update

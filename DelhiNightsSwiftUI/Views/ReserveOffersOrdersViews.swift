@@ -52,20 +52,23 @@ struct ReserveView: View {
                 }
                 .padding(16).dnCard()
 
-                Text("Table choice, opening-hours slots, table locks and pre-order items come from the same Firestore tables as Flutter. That wiring is pending - this screen captures the booking details only.")
+                Text(store.firebaseConfigured ? (store.isSignedIn ? "Signed in: reservation writes live to Firestore reservations for Admin. Table choice/locks/opening-hours slots still pending." : "Sign in from Profile first so the reservation reaches Admin. Table choice/locks still pending.") : "Firebase setup pending (real GoogleService-Info.plist). Trial booking only. Table choice/locks pending.")
                     .font(.caption).foregroundStyle(DN.muted)
 
                 GoldButton(title: "Reserve Table", system: "calendar.badge.checkmark") {
-                    confirmed = true
+                    Task {
+                        confirmed = await store.reserveTable(date: date, guests: guests,
+                                                             durationHours: duration, payment: payment)
+                    }
                 }
             }
             .padding(14).padding(.bottom, 18)
         }
         .background(DN.cream)
-        .alert("Reservation details saved (trial)", isPresented: $confirmed) {
+        .alert(store.firebaseConfigured && store.isSignedIn ? "Reservation sent to Admin" : "Reservation details saved (trial)", isPresented: $confirmed) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("\(guests) guests at \(store.branch.name), \(date.formatted(date: .abbreviated, time: .shortened)), \(payment). Live table booking wiring pending.")
+            Text("\(guests) guests at \(store.branch.name), \(date.formatted(date: .abbreviated, time: .shortened)), \(payment).")
         }
     }
 }
@@ -133,8 +136,8 @@ struct OrdersView: View {
             DNHeader(title: "Reorder")
             ScrollView {
                 VStack(alignment: .leading, spacing: 15) {
-                    if store.usingSampleMenu {
-                        Label("Sample order history until sign-in + Firestore orders are wired.",
+                    if !store.isSignedIn {
+                        Label(store.firebaseConfigured ? "Sign in to see your live Firestore orders." : "Sample order history until Firebase setup + sign-in.",
                               systemImage: "info.circle.fill")
                             .font(.caption2).foregroundStyle(DN.muted)
                     }

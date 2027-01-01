@@ -169,7 +169,7 @@ struct MoreView: View {
                     .padding(15).dnCard()
                     .onTapGesture { store.showProfile = true }
 
-                    Text("SwiftUI build. Firebase project delhinightsapps. Pickup only, delivery disabled. Live sign-in, Firestore orders and Stripe wiring pending.")
+                    Text(store.firebaseConfigured ? "Firebase delhinightsapps connected. Pickup only. Stripe native, Apple sign-in and FCM pending." : "Firebase setup pending: add real GoogleService-Info.plist. Pickup only.")
                         .font(.caption2).foregroundStyle(DN.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
