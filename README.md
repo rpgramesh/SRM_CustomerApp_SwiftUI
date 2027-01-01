@@ -32,7 +32,7 @@ It is NOT yet full parity - see `PARITY.md` for done vs pending, honestly.
 2. Open `DelhiNightsSwiftUI.xcodeproj` in Xcode.
 3. Select the `DelhiNightsSwiftUI` target -> Signing & Capabilities ->
    choose your Team (free Apple ID team works for your own iPhone).
-4. Bundle ID is `com.delhinights.restaurantapp.swiftui` so it can sit
+4. Bundle ID is `com.delhinights.restaurantapp` so it can sit
    beside the Flutter app. Change it later for App Store if needed.
 5. This project is iOS-only (iPhone). At the top of Xcode choose an
    iPhone Simulator (for example iPhone 16) or your plugged-in iPhone -
@@ -60,16 +60,15 @@ One-time setup (Ramesh, 5 minutes):
 
 1. Firebase Console -> project `delhinightsapps` -> Project settings ->
    Your apps -> Add app -> iOS.
-2. Apple bundle ID: `com.delhinights.restaurantapp.swiftui`
+2. Apple bundle ID: `com.delhinights.restaurantapp`
    App nickname: Delhi Nights SwiftUI. Register app.
 3. Download `GoogleService-Info.plist`.
-4. In Xcode replace `DelhiNightsSwiftUI/GoogleService-Info.plist`
-   (placeholder template) with the downloaded file. Keep the same name
+4. `DelhiNightsSwiftUI/GoogleService-Info.plist` is the real downloaded file for this bundle. Keep the same name
    and target membership ticked.
 5. Open the downloaded plist, copy `REVERSED_CLIENT_ID`
    (starts `com.googleusercontent.apps.`), paste it into
    `DelhiNightsSwiftUI/Info.plist` replacing
-   `REPLACE_WITH_REVERSED_CLIENT_ID` (URL scheme for Google sign-in).
+   `com.googleusercontent.apps.679661724443-q77jlq5a15170uqa7r9dspn7ac7ioofg` (URL scheme for Google sign-in).
 6. Firebase Console -> Authentication -> Sign-in method: confirm
    Google and Email/Password are enabled (already enabled for Flutter).
 7. Run in Xcode (iPhone Simulator). First run downloads the Firebase +
@@ -103,7 +102,7 @@ yet because this build was prepared without the binary asset.
 - `Models/Models.swift` - Branch, MenuItem, Cart, Order, sample data (labelled)
 - `Services/AppStore.swift` - state, cart, promo, rewards, persistence
 - `Services/FirebaseService.swift` - Firebase Auth/Firestore/Google sign-in
-- `GoogleService-Info.plist` - placeholder template, replace with real file
+- `GoogleService-Info.plist` - real Firebase iOS config for com.delhinights.restaurantapp
 - `Services/FirestoreREST.swift` - legacy REST reader (unused)
 - `Services/FirebaseConfig.swift` - project constants, safe to commit
 - `Theme/Theme.swift` - colours, 3D tilt, cards, tiny icons

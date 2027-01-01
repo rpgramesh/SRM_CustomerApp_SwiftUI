@@ -1,39 +1,36 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- PLACEHOLDER TEMPLATE. Replace this whole file with the real
-     GoogleService-Info.plist downloaded from Firebase Console ->
-     delhinightsapps -> Add app -> iOS, bundle id
-     com.delhinights.restaurantapp.swiftui. The app detects the
-     placeholder and stays in labelled sample mode until then. -->
 <plist version="1.0">
 <dict>
+	<key>CLIENT_ID</key>
+	<string>679661724443-q77jlq5a15170uqa7r9dspn7ac7ioofg.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.679661724443-q77jlq5a15170uqa7r9dspn7ac7ioofg</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>679661724443-8dlbv55kcfs8kqp9uk5q6efp93s357ik.apps.googleusercontent.com</string>
 	<key>API_KEY</key>
-	<string>REPLACE_WITH_IOS_API_KEY</string>
+	<string>AIzaSyCnrPLeXQtYcjZW0qpKvnwAASyt4LAd8bM</string>
 	<key>GCM_SENDER_ID</key>
 	<string>679661724443</string>
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>com.delhinights.restaurantapp.swiftui</string>
+	<string>com.delhinights.restaurantapp</string>
 	<key>PROJECT_ID</key>
 	<string>delhinightsapps</string>
 	<key>STORAGE_BUCKET</key>
 	<string>delhinightsapps.firebasestorage.app</string>
 	<key>IS_ADS_ENABLED</key>
-	<false/>
+	<false></false>
 	<key>IS_ANALYTICS_ENABLED</key>
-	<false/>
+	<false></false>
 	<key>IS_APPINVITE_ENABLED</key>
-	<true/>
+	<true></true>
 	<key>IS_GCM_ENABLED</key>
-	<true/>
+	<true></true>
 	<key>IS_SIGNIN_ENABLED</key>
-	<true/>
+	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>REPLACE_WITH_IOS_APP_ID</string>
-	<key>CLIENT_ID</key>
-	<string>REPLACE_WITH_IOS_CLIENT_ID</string>
-	<key>REVERSED_CLIENT_ID</key>
-	<string>REPLACE_WITH_REVERSED_CLIENT_ID</string>
+	<string>1:679661724443:ios:2abe26dffc290d74dfe9be</string>
 </dict>
 </plist>

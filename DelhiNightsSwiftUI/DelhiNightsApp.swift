@@ -95,7 +95,7 @@ struct ProfileView: View {
                         .foregroundStyle(.orange)
                     Text(store.firebaseSetupProblem)
                         .font(.caption).foregroundStyle(DN.muted)
-                    Text("Firebase Console delhinightsapps -> Add app -> iOS -> bundle com.delhinights.restaurantapp.swiftui -> download GoogleService-Info.plist -> replace the placeholder in Xcode. Steps in README.")
+                    Text("Firebase Console delhinightsapps -> Add app -> iOS -> bundle com.delhinights.restaurantapp -> download GoogleService-Info.plist -> replace the placeholder in Xcode. Steps in README.")
                         .font(.caption).foregroundStyle(DN.muted)
                 } else if let signedIn = store.signedInEmail {
                     Label(signedIn, systemImage: "person.crop.circle.fill.badge.checkmark")

@@ -3,7 +3,6 @@ xcuserdata/
 *.xcuserstate
 DerivedData/
 build/
-GoogleService-Info.plist
 *.p12
 *.mobileprovision
 .env

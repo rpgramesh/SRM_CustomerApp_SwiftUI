@@ -9,7 +9,7 @@
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.delhinights.restaurantapp.swiftui</string>
+	<string>com.delhinights.restaurantapp</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -33,7 +33,7 @@
 			<array>
 				<!-- Replace with REVERSED_CLIENT_ID from the real
 				     GoogleService-Info.plist (com.googleusercontent.apps....) -->
-				<string>REPLACE_WITH_REVERSED_CLIENT_ID</string>
+				<string>com.googleusercontent.apps.679661724443-q77jlq5a15170uqa7r9dspn7ac7ioofg</string>
 			</array>
 		</dict>
 	</array>

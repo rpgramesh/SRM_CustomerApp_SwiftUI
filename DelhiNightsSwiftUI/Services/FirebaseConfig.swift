@@ -7,7 +7,7 @@ import Foundation
 /// secret in this file or in the app. Publishable/test keys only.
 enum FirebaseConfig {
     static let projectId = "delhinightsapps"
-    static let bundleId = "com.delhinights.restaurantapp.swiftui"
+    static let bundleId = "com.delhinights.restaurantapp"
     static let apiKey = "REPLACE_WITH_IOS_API_KEY"
     static let appId = "REPLACE_WITH_IOS_APP_ID"
     static let authDomain = "delhinightsapps.firebaseapp.com"

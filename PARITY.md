@@ -12,7 +12,7 @@ Done = in this build, Partial = UI/sample only, Pending = not started.
 | Bottom bar Menu/Offers/Home/Voice/Reorder/More | Done | DN logo Home, gold mic Voice |
 | Menu/Reserve/Pickup/Offers segment + category icon tiles | Done | All/Sweets/Tiffin Curries/Tiffin Packs/Jumbo/Bulk/Snacks |
 | Home, categories, search | Done | Search in header filters menu |
-| Menu 180 items, images, sold-out live | Done in code, setup gate | Firestore menuItems live listener; activates with real GoogleService-Info.plist for com.delhinights.restaurantapp.swiftui; sample labelled until then |
+| Menu 180 items, images, sold-out live | Done in code, test pending | Firestore menuItems live listener; real GoogleService-Info.plist installed; live test pending |
 | Favourites | Done | Local; Firestore sync pending |
 | Cart Your Cart + items/rewards/gift/promo cards | Done (sample account) | Pickup total = subtotal - promo - rewards - gift; pickup FREE, GST included, NO delivery fee/tax |
 | Secure Payment + success/review | Done (trial) | Almost there, order lines, Stripe saved-card row sample, Pay now, stars/comment/Start New Order/Logout; real Stripe pending |
@@ -20,14 +20,14 @@ Done = in this build, Partial = UI/sample only, Pending = not started.
 | Promo codes | Partial | DEEPAVALI101/PONGAL101 Apply/Remove as screenshot; promo_codes Firestore pending |
 | Rewards 1pt/A$1, 200=A$10, wallet | Partial | Live availablePoints read after sign-in; earn/redeem server idempotency + barcode pending |
 | Checkout pickup slots in opening hours | Partial | Date/time picker; hours/slot rules pending |
-| Pay at Counter | Done in code, setup gate | Signed-in writes Firestore orders (Flutter fields) for Admin; sample local order until plist + sign-in |
+| Pay at Counter | Done in code, test pending | Signed-in writes Firestore orders (Flutter fields) for Admin; sample local order until sign-in |
 | Stripe card, saved cards | Pending | Needs Stripe iOS SDK + existing test server; no live money |
-| Reorder tab editable quantities + Total + Reorder | Done in code, setup gate | Live orders listener customerId==uid after sign-in; sample history until then |
+| Reorder tab editable quantities + Total + Reorder | Done in code, test pending | Live orders listener customerId==uid after sign-in; sample history until then |
 | Reserve table, tables, locks, QR, pre-order | Partial | Signed-in writes Firestore reservations (Flutter fields); tables/locks/QR/hours pending |
 | Offers / Special Deals Party/Bulk/Takeaway | Partial | Sample cards; needs special_deals rules publish first |
 | Voice assistant rule-based | Partial | Real speech, add item + reorder; booking/pickup-time intents pending |
-| Google / email sign-in | Done in code, setup gate | Firebase Auth + GoogleSignIn SPM; needs real plist + REVERSED_CLIENT_ID URL scheme. Apple sign-in pending (Developer + provider) |
-| Profile / personal details | Done in code, setup gate | users/{uid} name/mobile/email + user_loyalty_data points after sign-in |
+| Google / email sign-in | Done in code, test pending | Firebase Auth + GoogleSignIn SPM; real plist + REVERSED_CLIENT_ID URL scheme installed; sign-in test pending. Apple sign-in pending (Developer + provider) |
+| Profile / personal details | Done in code, test pending | users/{uid} name/mobile/email + user_loyalty_data points after sign-in |
 | Gift cards, referral | Partial | Rows only; buy/claim/referral logic pending, gift stays Stripe test until server verifies |
 | Reviews (Google 4.2/582) | Partial | Row only; server google-reviews call pending |
 | Notifications / FCM push | Pending | Needs Firebase Messaging SPM + APNs + Blaze for closed-app push |
@@ -39,8 +39,7 @@ Done = in this build, Partial = UI/sample only, Pending = not started.
 ## Next phases in order
 
 1. Ramesh runs this build on iPhone, recording verdict on look/animation.
-2. Ramesh: register iOS app com.delhinights.restaurantapp.swiftui in
-   delhinightsapps, replace GoogleService-Info.plist + URL scheme
+2. Done: iOS app com.delhinights.restaurantapp registered in delhinightsapps; real GoogleService-Info.plist + URL scheme installed
    (README steps), then live menu/sign-in/orders test vs Admin.
 3. Apple sign-in, FCM.
 4. Stripe iOS SDK against the existing test server, saved cards.

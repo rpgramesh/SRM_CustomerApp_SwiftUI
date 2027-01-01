@@ -8,7 +8,7 @@ import GoogleSignIn
 
 /// Firebase integration for the SAME project as Flutter: delhinightsapps.
 /// Live only when a real GoogleService-Info.plist for this bundle id
-/// (com.delhinights.restaurantapp.swiftui) is in the app bundle.
+/// (com.delhinights.restaurantapp) is in the app bundle.
 /// The committed plist is a placeholder template, so the app safely
 /// stays in labelled sample mode until Ramesh adds the real file
 /// downloaded from Firebase Console (see README, Firebase setup).
@@ -43,7 +43,7 @@ final class FirebaseService {
               bundle == Bundle.main.bundleIdentifier,
               !apiKey.isEmpty, !apiKey.hasPrefix("REPLACE"),
               appId.contains(":ios:") else {
-            setupProblem = "Add the real GoogleService-Info.plist for bundle com.delhinights.restaurantapp.swiftui from Firebase Console delhinightsapps."
+            setupProblem = "Add the real GoogleService-Info.plist for bundle com.delhinights.restaurantapp from Firebase Console delhinightsapps."
             return
         }
         if FirebaseApp.app() == nil { FirebaseApp.configure() }
