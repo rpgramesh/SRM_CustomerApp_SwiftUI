@@ -13,51 +13,22 @@ struct DelhiNightsApp: App {
 struct RootView: View {
     @EnvironmentObject var store: AppStore
     @State private var showSplash = true
-    @State private var tab = 0
     var body: some View {
-        ZStack(alignment: .bottom) {
-            TabView(selection: $tab) {
-                NavigationStack { HomeView() }
-                    .tabItem { Label("Menu", systemImage: "fork.knife") }.tag(0)
-                NavigationStack { OffersView() }
-                    .tabItem { Label("Offers", systemImage: "ticket.fill") }.tag(1)
-                NavigationStack { ReserveView() }
-                    .tabItem { Label("Reserve", systemImage: "calendar.badge.checkmark") }.tag(2)
-                NavigationStack { VoiceView() }
-                    .tabItem { Label("Voice", systemImage: "mic.fill") }.tag(3)
-                NavigationStack { OrdersView() }
-                    .tabItem { Label("Reorder", systemImage: "arrow.counterclockwise.circle.fill") }.tag(4)
-                NavigationStack { MoreView() }
-                    .tabItem { Label("More", systemImage: "ellipsis.circle.fill") }.tag(5)
-            }
-            .tint(DN.green)
-
-            if store.cartCount > 0 && tab != 3 {
-                NavigationStack {
-                    NavigationLink { CartView() } label: {
-                        HStack {
-                            Image(systemName: "bag.fill")
-                            Text("\(store.cartCount) items · View Pickup Bag")
-                            Spacer()
-                            Text(aud(store.total)).fontWeight(.black)
-                        }
-                        .font(.subheadline.bold()).foregroundStyle(.white)
-                        .padding(.horizontal, 18).padding(.vertical, 15)
-                        .background(LinearGradient(colors: [DN.green, DN.deepGreen], startPoint: .leading, endPoint: .trailing),
-                                    in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(DN.gold.opacity(0.7)))
-                        .shadow(color: DN.green.opacity(0.4), radius: 14, y: 8)
+        ZStack {
+            VStack(spacing: 0) {
+                Group {
+                    switch store.tab {
+                    case 0: HomeView(mode: .menu)
+                    case 1: OffersView()
+                    case 3: VoiceView()
+                    case 4: OrdersView()
+                    case 5: MoreView()
+                    default: HomeView(mode: .home)
                     }
-#if os(iOS)
-                    .toolbar(.hidden, for: .navigationBar)
-#endif
                 }
-                .frame(height: 56)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 58)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                DNBottomBar()
             }
-
             if showSplash {
                 SplashView()
                     .transition(.opacity)
@@ -68,7 +39,18 @@ struct RootView: View {
                     }
             }
         }
-        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: store.cartCount)
+        .sheet(isPresented: $store.showCart) {
+            NavigationStack { CartView() }.environmentObject(store)
+        }
+        .sheet(isPresented: $store.showProfile) {
+            NavigationStack { ProfileView() }.environmentObject(store)
+        }
+        .sheet(isPresented: $store.showFavourites) {
+            NavigationStack { FavouritesView() }.environmentObject(store)
+        }
+        .sheet(isPresented: $store.showQR) {
+            QRInfoView().environmentObject(store)
+        }
         .alert("Delhi Nights", isPresented: Binding(
             get: { store.lastMessage != nil },
             set: { if !$0 { store.lastMessage = nil } }
@@ -77,5 +59,68 @@ struct RootView: View {
         } message: {
             Text(store.lastMessage ?? "")
         }
+    }
+}
+
+struct QRInfoView: View {
+    @Environment(\.dismiss) var dismiss
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "qrcode.viewfinder").font(.system(size: 72)).foregroundStyle(DN.green)
+            Text("Table QR").font(.title3.bold())
+            Text("Scan the QR code on your table to start a table order. Camera scanner wiring is pending - Reserve tab works meanwhile.")
+                .font(.subheadline).foregroundStyle(DN.muted).multilineTextAlignment(.center)
+            GoldButton(title: "Done") { dismiss() }
+        }
+        .padding(28)
+        .presentationDetents([.medium])
+    }
+}
+
+struct ProfileView: View {
+    @EnvironmentObject var store: AppStore
+    @Environment(\.dismiss) var dismiss
+    var body: some View {
+        List {
+            Section("My details") {
+                TextField("Your name", text: $store.customerName)
+                TextField("Mobile 04xx xxx xxx", text: $store.customerMobile).keyboardType(.phonePad)
+                Button("Save details") { store.saveProfile(); store.lastMessage = "Details saved" }
+            }
+            Section("Sign in") {
+                Label("Google / Apple / email sign-in - setup pending", systemImage: "person.crop.circle.badge.clock")
+                    .foregroundStyle(DN.muted)
+                Text("Live sign-in needs Firebase Auth wiring. Cart, favourites and rewards work on this device meanwhile.")
+                    .font(.caption).foregroundStyle(DN.muted)
+            }
+            Section("Rewards") {
+                Text("\(store.rewardPoints) points · \(aud(store.memberMoney)) member money (sample account)")
+            }
+        }
+        .navigationTitle("Profile")
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+    }
+}
+
+struct FavouritesView: View {
+    @EnvironmentObject var store: AppStore
+    @Environment(\.dismiss) var dismiss
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                let favs = store.menu.filter { store.favourites.contains($0.id) }
+                if favs.isEmpty {
+                    Text("No favourites yet. Tap the heart on a dish.")
+                        .foregroundStyle(DN.muted).padding(.top, 40)
+                }
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
+                    ForEach(favs) { item in DishCard(item: item) }
+                }
+            }
+            .padding(16)
+        }
+        .background(DN.cream)
+        .navigationTitle("Favourites")
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
     }
 }

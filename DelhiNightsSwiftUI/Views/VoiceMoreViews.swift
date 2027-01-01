@@ -89,7 +89,9 @@ struct VoiceView: View {
     @StateObject private var voice = VoiceAssistant()
     @State private var pulse = false
     var body: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: 0) {
+            DNHeader(title: "Voice")
+            VStack(spacing: 24) {
             Spacer()
             ZStack {
                 Circle().stroke(DN.gold.opacity(0.5), lineWidth: 3)
@@ -112,53 +114,88 @@ struct VoiceView: View {
             }
             Text(voice.reply).foregroundStyle(DN.muted).multilineTextAlignment(.center).padding(.horizontal)
             Spacer()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(DN.cream)
-        .navigationTitle("Voice")
         .onAppear { pulse = true }
     }
 }
 
+/// Flutter More tab: big cards Payment Details / My Orders /
+/// Notifications / Inbox / About Us, then rewards + account rows.
 struct MoreView: View {
     @EnvironmentObject var store: AppStore
     var body: some View {
-        List {
-            Section("Rewards Wallet") {
-                HStack(spacing: 14) {
-                    Text("⭐").font(.system(size: 40))
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("\(store.rewardPoints) points").font(.headline)
-                        Text("\(aud(store.memberMoney)) member money · 200 pts = A$10")
-                            .font(.caption).foregroundStyle(DN.muted)
-                        ProgressView(value: Double(store.rewardPoints % 200), total: 200)
-                            .tint(DN.gold)
+        VStack(spacing: 0) {
+            DNHeader(title: "More")
+            ScrollView {
+                VStack(spacing: 13) {
+                    card("Payment Details", "Cards, gift cards and payment options", "creditcard.fill", .yellow) {
+                        store.showCart = true
                     }
+                    card("My Orders", "Pickup orders and table reservations", "bag.fill", .pink) {
+                        store.tab = 4
+                    }
+                    card("Notifications", "Order updates, offers and rewards", "bell.fill", .yellow) {
+                        store.lastMessage = "Notifications: order and offer updates (push wiring pending)"
+                    }
+                    card("Inbox", "Messages from Delhi Nights", "envelope.fill", .blue) {
+                        store.lastMessage = "Inbox: messages from Delhi Nights (wiring pending)"
+                    }
+                    card("About Us", "Delhi Nights story and store details", "info.circle.fill", .blue) {
+                        store.lastMessage = "Delhi Nights - \(store.branch.name), \(store.branch.address)"
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label("Rewards Wallet", systemImage: "star.fill")
+                            .font(.headline).foregroundStyle(DN.green)
+                        HStack(spacing: 13) {
+                            Text("⭐").font(.system(size: 38))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("\(store.rewardPoints) points").font(.headline)
+                                Text("\(aud(store.memberMoney)) member money · 200 pts = A$10 (sample account)")
+                                    .font(.caption).foregroundStyle(DN.muted)
+                                ProgressView(value: Double(store.rewardPoints % 200), total: 200).tint(DN.gold)
+                            }
+                        }
+                        Divider()
+                        row("Gift Cards", "gift.fill", .pink, "Balance \(aud(store.giftCardBalance)) · buy/claim Stripe test wiring pending")
+                        row("Refer a Friend", "person.2.fill", .purple, "Friend 100 pts, you 200 pts")
+                        row("Reviews", "star.fill", .orange, "Cobblebank 4.2 from 582 Google reviews")
+                        row("Favourites", "heart.fill", .red, "\(store.favourites.count) saved dishes")
+                        row("Profile", "person.crop.circle.fill", DN.green, "Name, mobile and sign-in")
+                    }
+                    .padding(15).dnCard()
+                    .onTapGesture { store.showProfile = true }
+
+                    Text("SwiftUI build. Firebase project delhinightsapps. Pickup only, delivery disabled. Live sign-in, Firestore orders and Stripe wiring pending.")
+                        .font(.caption2).foregroundStyle(DN.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.vertical, 6)
+                .padding(14).padding(.bottom, 18)
             }
-            Section("Account") {
-                TextField("Your name", text: $store.customerName)
-                TextField("Mobile", text: $store.customerMobile).keyboardType(.phonePad)
-                Button("Save details") { store.saveProfile(); store.lastMessage = "Details saved" }
-                Label("Sign in with Google / Apple - setup pending", systemImage: "person.crop.circle.badge.clock")
-                    .foregroundStyle(DN.muted)
-            }
-            Section("Delhi Nights") {
-                row("Gift Cards", "gift.fill", .pink, "Buy/claim - Stripe test wiring pending")
-                row("Refer a Friend", "person.2.fill", .purple, "Friend 100 pts, you 200 pts")
-                row("Reviews", "star.fill", .orange, "Cobblebank 4.2 from 582 Google reviews")
-                row("Notifications", "bell.fill", .blue, "Order and offer updates")
-                row("Favourites", "heart.fill", .red, "\(store.favourites.count) saved dishes")
-                row("Help", "questionmark.circle.fill", .teal, "Pickup, payment and booking help")
-            }
-            Section {
-                Text("SwiftUI trial build. Firebase project delhinightsapps. Pickup only, delivery disabled.")
-                    .font(.caption).foregroundStyle(DN.muted)
-            }
+            .background(Color(red: 0.99, green: 0.96, blue: 0.94))
         }
-        .scrollContentBackground(.hidden)
-        .background(DN.cream)
-        .navigationTitle("More")
+    }
+    private func card(_ title: String, _ detail: String, _ system: String, _ tint: Color,
+                      action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 15) {
+                Image(systemName: system).font(.title3).foregroundStyle(tint)
+                    .frame(width: 58, height: 58)
+                    .background(DN.green, in: Circle())
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.headline).foregroundStyle(DN.ink)
+                    Text(detail).font(.caption).foregroundStyle(DN.muted).lineLimit(1)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(DN.orange)
+            }
+            .padding(15)
+            .background(.white, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+            .shadow(color: .black.opacity(0.05), radius: 9, y: 5)
+        }
     }
     private func row(_ title: String, _ icon: String, _ tint: Color, _ detail: String) -> some View {
         HStack(spacing: 12) {
@@ -167,6 +204,7 @@ struct MoreView: View {
                 Text(title).font(.subheadline.bold())
                 Text(detail).font(.caption).foregroundStyle(DN.muted)
             }
+            Spacer()
         }
     }
 }

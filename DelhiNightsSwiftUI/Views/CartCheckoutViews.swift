@@ -1,156 +1,445 @@
 import SwiftUI
 
+/// Flutter "Your Cart": items card, Rewards/Gift/Promo card,
+/// Proceed to Payment bar. Pickup total has NO delivery fee / tax.
 struct CartView: View {
     @EnvironmentObject var store: AppStore
+    @Environment(\.dismiss) var dismiss
+    @State private var showPayment = false
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                BranchBar()
-                if store.cart.isEmpty {
-                    VStack(spacing: 12) {
-                        Text("🛍️").font(.system(size: 64))
-                        Text("Your pickup bag is empty").font(.headline)
-                        Text("Add a dish from the menu.").foregroundStyle(DN.muted)
-                    }
-                    .frame(maxWidth: .infinity).padding(.vertical, 60)
-                } else {
-                    VStack(spacing: 0) {
-                        ForEach(store.cart) { line in
-                            HStack(spacing: 12) {
-                                Text(line.item.emoji).font(.system(size: 34))
-                                    .frame(width: 52, height: 52)
-                                    .background(DN.cream, in: RoundedRectangle(cornerRadius: 14))
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(line.item.name).font(.subheadline.bold()).lineLimit(1)
-                                    Text(aud(line.item.price)).font(.caption).foregroundStyle(DN.muted)
-                                }
-                                Spacer()
-                                StepperControl(item: line.item)
-                                Text(aud(line.total)).font(.subheadline.bold()).frame(width: 72, alignment: .trailing)
-                            }
-                            .padding(.vertical, 11)
-                            if line.id != store.cart.last?.id { Divider() }
+        VStack(spacing: 0) {
+            HStack {
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.left").font(.headline.bold()).foregroundStyle(.white)
+                }
+                Spacer()
+                Text("Your Cart").font(.title3.bold()).foregroundStyle(.white)
+                Spacer()
+                Text("\(store.cartCount) items").font(.caption.bold()).foregroundStyle(.white)
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .background(DN.gold.opacity(0.35), in: Capsule())
+            }
+            .padding(.horizontal, 16).padding(.vertical, 13)
+            .background(DN.green)
+            .overlay(alignment: .bottom) { Rectangle().fill(DN.gold).frame(height: 1.5) }
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 15) {
+                    if store.cart.isEmpty {
+                        VStack(spacing: 12) {
+                            Text("🛍️").font(.system(size: 60))
+                            Text("Your cart is empty").font(.headline)
+                            Text("Add a dish from the menu.").foregroundStyle(DN.muted)
                         }
+                        .frame(maxWidth: .infinity).padding(.vertical, 60)
+                    } else {
+                        itemsCard
+                        rewardsCard
                     }
-                    .padding(.horizontal, 14)
-                    .dnCard()
+                }
+                .padding(14)
+            }
+            .background(DN.cream)
 
-                    HStack {
-                        TextField("Promo code (try WELCOME10)", text: $store.promoCode)
-                            .textInputAutocapitalization(.characters)
-                            .padding(12).background(.white, in: RoundedRectangle(cornerRadius: 13))
-                            .overlay(RoundedRectangle(cornerRadius: 13).stroke(DN.border))
-                        Button("Apply") { store.applyPromo() }
-                            .font(.subheadline.bold()).foregroundStyle(.white)
-                            .padding(.horizontal, 18).padding(.vertical, 13)
-                            .background(DN.green, in: RoundedRectangle(cornerRadius: 13))
+            if !store.cart.isEmpty {
+                Button { showPayment = true } label: {
+                    HStack(spacing: 9) {
+                        Image(systemName: "creditcard.fill")
+                        Text("Proceed to Payment · \(aud(store.total))").fontWeight(.bold)
                     }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity).padding(.vertical, 16)
+                    .background(DN.green, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(DN.gold.opacity(0.8)))
+                }
+                .padding(14)
+                .background(.white)
+            }
+        }
+        .sheet(isPresented: $showPayment) {
+            NavigationStack { PaymentView() }.environmentObject(store)
+        }
+    }
 
-                    VStack(spacing: 8) {
-                        row("Subtotal", aud(store.subtotal))
-                        if store.promoDiscount > 0 { row("Promo", "-" + aud(store.promoDiscount)) }
-                        row("Pickup fee", "FREE")
-                        Divider()
-                        row("Total", aud(store.total), bold: true)
-                        Text("Rewards: about \(Int(store.subtotal)) pts on this order · balance \(store.rewardPoints) pts = \(aud(store.memberMoney)) member money")
+    private var itemsCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Label("Order Items (\(store.cartCount))", systemImage: "fork.knife")
+                .font(.headline).foregroundStyle(DN.green)
+                .padding(.bottom, 8)
+            ForEach(store.cart) { line in
+                HStack(spacing: 11) {
+                    ThumbImage(imageURL: line.item.imageURL, emoji: line.item.emoji)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\(line.quantity) × \(line.item.name)")
+                            .font(.subheadline.bold()).lineLimit(1)
+                        Text("Food · \(aud(line.item.price)) each")
                             .font(.caption).foregroundStyle(DN.muted)
                     }
-                    .padding(16).dnCard()
-
-                    NavigationLink { CheckoutView() } label: {
-                        Text("Checkout · \(aud(store.total))").fontWeight(.bold).foregroundStyle(.white)
-                            .frame(maxWidth: .infinity).padding(.vertical, 16)
-                            .background(LinearGradient(colors: [DN.green, DN.deepGreen], startPoint: .topLeading, endPoint: .bottomTrailing),
-                                        in: RoundedRectangle(cornerRadius: 16))
-                            .overlay(RoundedRectangle(cornerRadius: 16).stroke(DN.gold.opacity(0.7)))
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 6) {
+                        Text(aud(line.total)).font(.subheadline.bold())
+                        HStack(spacing: 11) {
+                            Button { store.setQuantity(line.item, line.quantity - 1) } label: {
+                                Image(systemName: line.quantity == 1 ? "trash" : "minus")
+                                    .foregroundStyle(line.quantity == 1 ? .red : DN.green)
+                            }
+                            Text("\(line.quantity)").font(.subheadline.bold())
+                            Button { store.add(line.item) } label: {
+                                Image(systemName: "plus").foregroundStyle(DN.green)
+                            }
+                        }
+                        .font(.caption.bold())
+                        .padding(.horizontal, 11).padding(.vertical, 7)
+                        .overlay(Capsule().stroke(DN.border, lineWidth: 1))
                     }
                 }
+                .padding(.vertical, 10)
+                Divider()
             }
-            .padding(16).padding(.bottom, 86)
+            HStack {
+                Text("Items subtotal").font(.subheadline.bold())
+                Spacer()
+                Text(aud(store.subtotal)).font(.subheadline.bold())
+            }
+            .padding(.top, 11)
+            summaryRows
         }
-        .background(DN.cream)
-        .navigationTitle("Pickup Bag")
+        .padding(15).dnCard()
     }
-    private func row(_ title: String, _ value: String, bold: Bool = false) -> some View {
+
+    private var summaryRows: some View {
+        VStack(spacing: 6) {
+            if store.promoDiscount > 0 { row("Promo \(store.appliedPromo?.id ?? "")", "-" + aud(store.promoDiscount), .green) }
+            if store.rewardsDiscount > 0 { row("Rewards member money", "-" + aud(store.rewardsDiscount), .green) }
+            if store.giftDiscount > 0 { row("Gift card", "-" + aud(store.giftDiscount), .green) }
+            row("Pickup fee", "FREE", .green)
+            HStack {
+                Text("Total (GST included)").font(.headline)
+                Spacer()
+                Text(aud(store.total)).font(.headline).foregroundStyle(DN.green)
+            }
+        }
+        .padding(.top, 8)
+    }
+
+    private func row(_ title: String, _ value: String, _ color: Color) -> some View {
         HStack {
-            Text(title).font(bold ? .headline : .subheadline)
+            Text(title).font(.subheadline).foregroundStyle(DN.muted)
             Spacer()
-            Text(value).font(bold ? .headline : .subheadline)
+            Text(value).font(.subheadline.bold()).foregroundStyle(color)
+        }
+    }
+
+    private var rewardsCard: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            Label("Rewards, Gift Card & Promo", systemImage: "gift.fill")
+                .font(.headline).foregroundStyle(DN.green)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Rewards: \(store.rewardPoints) points").font(.subheadline.bold())
+                    Spacer()
+                    Text("\(min(store.rewardPoints, 200)) / 200").font(.subheadline.bold())
+                }
+                ProgressView(value: Double(min(store.rewardPoints, 200)), total: 200).tint(DN.green)
+                Text(store.rewardPoints >= 200 ? "A$10 member money ready." : "Earn \(200 - store.rewardPoints) more points for A$10 member money.")
+                    .font(.caption).foregroundStyle(DN.muted)
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Use $10 member money").font(.subheadline)
+                        Text("200 of your \(store.rewardPoints) reward points")
+                            .font(.caption).foregroundStyle(DN.muted)
+                    }
+                    Spacer()
+                    Toggle("", isOn: $store.useRewards)
+                        .labelsHidden()
+                        .disabled(store.rewardPoints < 200)
+                        .tint(DN.green)
+                }
+                Text("Sample account points until sign-in is wired.")
+                    .font(.caption2).foregroundStyle(DN.muted)
+            }
+            .padding(13)
+            .background(DN.cream, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+
+            HStack {
+                Text("Gift card balance").font(.subheadline)
+                Spacer()
+                Text(aud(store.giftCardBalance)).font(.subheadline.bold())
+            }
+
+            Text("Available promo codes").font(.subheadline.bold())
+            ForEach(SampleData.promos) { promo in
+                HStack(spacing: 10) {
+                    Image(systemName: "tag.fill").foregroundStyle(DN.green)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(promo.id) — \(promo.title)").font(.caption.bold()).lineLimit(1)
+                        Text(promo.note).font(.caption2).foregroundStyle(DN.muted).lineLimit(1)
+                    }
+                    Spacer()
+                    if store.appliedPromo?.id == promo.id {
+                        Button("Remove") { store.removePromo() }
+                            .font(.caption.bold()).foregroundStyle(.red)
+                    } else {
+                        Button("Apply") { store.applyPromo(promo) }
+                            .font(.caption.bold()).foregroundStyle(DN.green)
+                    }
+                }
+                .padding(12)
+                .background(Color(red: 0.96, green: 0.92, blue: 0.80),
+                            in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            }
+        }
+        .padding(15).dnCard()
+    }
+}
+
+/// Flutter "Secure Payment": Almost there card, Your Order, Payment
+/// Method (Stripe), Pay now. Pickup total: subtotal minus discounts,
+/// pickup FREE, GST included - no delivery fee, no added tax.
+struct PaymentView: View {
+    @EnvironmentObject var store: AppStore
+    @Environment(\.dismiss) var dismiss
+    @State private var method = "card"
+    @State private var placed: Order? = nil
+    @State private var pickup = Date().addingTimeInterval(30 * 60)
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Button { dismiss() } label: {
+                    Image(systemName: "arrow.left").font(.headline.bold()).foregroundStyle(DN.ink)
+                        .padding(9).background(.white, in: Circle())
+                }
+                Image("DNLogo").resizable().scaledToFit().frame(width: 42, height: 42)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 11))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Secure Payment").font(.headline)
+                    Text("Delhi Nights checkout").font(.caption).foregroundStyle(DN.muted)
+                }
+                Spacer()
+                Label("SSL", systemImage: "lock.fill").font(.caption.bold()).foregroundStyle(.green)
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .overlay(Capsule().stroke(Color.green.opacity(0.5)))
+            }
+            .padding(14)
+            .background(Color(red: 0.98, green: 0.93, blue: 0.89))
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    almostThere
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Your Order").font(.title3.bold())
+                            Text("\(store.cartCount) items from Delhi Nights - \(store.branch.name) pickup")
+                                .font(.caption).foregroundStyle(DN.muted)
+                        }
+                        Spacer()
+                        Button("Edit items") { dismiss() }.font(.subheadline).foregroundStyle(DN.brown)
+                    }
+                    orderCard
+                    DatePicker("Pickup time", selection: $pickup, in: Date()...,
+                               displayedComponents: [.date, .hourAndMinute])
+                        .font(.subheadline.bold())
+                        .padding(14).dnCard()
+                    HStack(alignment: .bottom) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Payment Method").font(.title3.bold())
+                            Text("Pay securely with Stripe").font(.caption).foregroundStyle(DN.muted)
+                        }
+                        Spacer()
+                        Text("STRIPE").font(.caption.bold()).foregroundStyle(DN.muted)
+                    }
+                    methodRow(id: "card", label: "Visa •••• 0006 · Expires 12/34 (sample saved card)", system: "creditcard.fill")
+                    methodRow(id: "counter", label: "Pay at Counter", system: "banknote.fill")
+                    Text("Stripe test mode. Native Stripe iOS wiring is pending, so Pay now places a trial order only - no live money.")
+                        .font(.caption2).foregroundStyle(DN.muted)
+                }
+                .padding(15)
+            }
+            .background(Color(red: 0.99, green: 0.96, blue: 0.93))
+
+            Button {
+                placed = store.placePickupOrder(
+                    pickupTime: pickup,
+                    paymentMethod: method == "card" ? "Card (test)" : "Pay at Counter")
+            } label: {
+                HStack {
+                    Label("Pay now", systemImage: "lock.fill").fontWeight(.bold)
+                    Spacer()
+                    Text(aud(store.total)).fontWeight(.black)
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 20).padding(.vertical, 17)
+                .background(DN.brown, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+            }
+            .disabled(store.cart.isEmpty)
+            .padding(14)
+            .background(.white)
+        }
+        .sheet(item: $placed) { order in
+            PaymentSuccessView(order: order).environmentObject(store)
+        }
+    }
+
+    private var almostThere: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Image(systemName: "fork.knife").font(.headline).foregroundStyle(.white)
+                    .padding(11).background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 13))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Almost there").font(.headline).foregroundStyle(.white)
+                    Text("Confirm payment to send your order to the kitchen.")
+                        .font(.caption).foregroundStyle(.white.opacity(0.85))
+                }
+            }
+            Divider().overlay(.white.opacity(0.35))
+            HStack {
+                Label("Order", systemImage: "checkmark.circle.fill")
+                Spacer()
+                Label("Payment", systemImage: "circle.circle.fill")
+                Spacer()
+                Label("Prep next", systemImage: "clock")
+            }
+            .font(.caption.bold()).foregroundStyle(.white)
+        }
+        .padding(17)
+        .background(DN.brown, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+    }
+
+    private var orderCard: some View {
+        VStack(spacing: 0) {
+            ForEach(store.cart) { line in
+                HStack(spacing: 11) {
+                    ThumbImage(imageURL: line.item.imageURL, emoji: line.item.emoji, size: 56)
+                    Text("\(line.quantity)x").font(.caption.bold()).foregroundStyle(DN.brown)
+                        .padding(.horizontal, 7).padding(.vertical, 4)
+                        .background(DN.brown.opacity(0.12), in: RoundedRectangle(cornerRadius: 7))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(line.item.name).font(.subheadline.bold()).lineLimit(1)
+                        Text("\(aud(line.item.price)) each").font(.caption).foregroundStyle(DN.muted)
+                    }
+                    Spacer()
+                    Text(aud(line.total)).font(.subheadline.bold())
+                }
+                .padding(.vertical, 10)
+                Divider()
+            }
+            VStack(spacing: 7) {
+                totalRow("Subtotal", aud(store.subtotal))
+                if store.promoDiscount > 0 { totalRow("Promo discount", "-" + aud(store.promoDiscount)) }
+                if store.rewardsDiscount > 0 { totalRow("Rewards member money", "-" + aud(store.rewardsDiscount)) }
+                if store.giftDiscount > 0 { totalRow("Gift card", "-" + aud(store.giftDiscount)) }
+                totalRow("Pickup fee", "FREE")
+                Divider()
+                HStack {
+                    Text("Total").font(.headline)
+                    Spacer()
+                    Text(aud(store.total)).font(.headline).foregroundStyle(DN.brown)
+                }
+                Text("GST included in prices. Pickup only - no delivery fee.")
+                    .font(.caption2).foregroundStyle(DN.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.top, 11)
+        }
+        .padding(15).dnCard()
+    }
+
+    private func totalRow(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title).font(.subheadline).foregroundStyle(DN.muted)
+            Spacer()
+            Text(value).font(.subheadline.bold())
+        }
+    }
+
+    private func methodRow(id: String, label: String, system: String) -> some View {
+        Button { method = id } label: {
+            HStack(spacing: 11) {
+                Image(systemName: method == id ? "largecircle.fill.circle" : "circle")
+                    .foregroundStyle(DN.green)
+                Text(label).font(.subheadline.bold()).foregroundStyle(DN.ink).lineLimit(1)
+                Spacer()
+                Image(systemName: system).foregroundStyle(DN.muted)
+            }
+            .padding(15)
+            .background(.white, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 15)
+                .stroke(method == id ? DN.green : DN.border, lineWidth: method == id ? 1.6 : 1))
         }
     }
 }
 
-struct CheckoutView: View {
+/// Flutter success: green tick, Payment Successful, rate, comment,
+/// Submit review, Start New Order, Logout.
+struct PaymentSuccessView: View {
     @EnvironmentObject var store: AppStore
-    @State private var pickup = Date().addingTimeInterval(30 * 60)
-    @State private var payment = "Pay at Counter"
-    @State private var placed: Order? = nil
+    @Environment(\.dismiss) var dismiss
+    let order: Order
+    @State private var rating = 5
+    @State private var comment = ""
+    @State private var pop = false
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Pickup from \(store.branch.name)").font(.headline)
-                Text(store.branch.address).font(.caption).foregroundStyle(DN.muted)
-                VStack(spacing: 12) {
-                    TextField("Your name", text: $store.customerName)
-                    TextField("Mobile 04xx xxx xxx", text: $store.customerMobile)
-                        .keyboardType(.phonePad)
-                    DatePicker("Pickup time", selection: $pickup, in: Date()..., displayedComponents: [.date, .hourAndMinute])
-                }
-                .padding(16).dnCard()
-                .textFieldStyle(.roundedBorder)
-
-                Text("Payment").font(.headline)
-                ForEach(["Pay at Counter", "Card (test mode - setup pending)"], id: \.self) { option in
-                    Button { payment = option } label: {
-                        HStack {
-                            TinyIcon(system: option.hasPrefix("Pay") ? "banknote.fill" : "creditcard.fill",
-                                     tint: option.hasPrefix("Pay") ? .green : .blue)
-                            Text(option).foregroundStyle(DN.ink)
-                            Spacer()
-                            Image(systemName: payment == option ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(DN.green)
+            VStack(spacing: 17) {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 52, weight: .black)).foregroundStyle(.white)
+                    .frame(width: 108, height: 108)
+                    .background(Color.green, in: Circle())
+                    .scaleEffect(pop ? 1 : 0.5)
+                    .animation(.spring(response: 0.55, dampingFraction: 0.55), value: pop)
+                    .padding(.top, 34)
+                Text("Payment Successful!").font(.title2.bold()).foregroundStyle(.green)
+                Text("Your order has been placed successfully.")
+                    .foregroundStyle(DN.muted)
+                Text("\(order.id) · \(aud(order.total)) · \(order.paymentMethod)\nPickup \(order.pickupTime.formatted(date: .abbreviated, time: .shortened))")
+                    .font(.caption).foregroundStyle(DN.muted).multilineTextAlignment(.center)
+                Text("Rate your experience").font(.headline).padding(.top, 8)
+                HStack(spacing: 10) {
+                    ForEach(1...5, id: \.self) { star in
+                        Button { rating = star } label: {
+                            Image(systemName: "star.fill").font(.title2)
+                                .foregroundStyle(star <= rating ? DN.orange : DN.border)
                         }
-                        .padding(14).dnCard()
                     }
                 }
-                Text("Card payment uses the existing Stripe test server. Native Stripe iOS SDK wiring is pending - Pay at Counter works for this trial. No live money.")
-                    .font(.caption).foregroundStyle(DN.muted)
-
-                GoldButton(title: "Place Pickup Order · \(aud(store.total))", system: "bag.fill") {
-                    store.saveProfile()
-                    placed = store.placePickupOrder(pickupTime: pickup, paymentMethod: payment)
+                TextField("Comment (optional)", text: $comment, axis: .vertical)
+                    .lineLimit(2...4)
+                    .padding(13)
+                    .overlay(RoundedRectangle(cornerRadius: 9).stroke(DN.border))
+                Button("Submit review") {
+                    store.lastMessage = "Thanks for your \(rating)-star review"
                 }
-                .disabled(store.cart.isEmpty)
-            }
-            .padding(16).padding(.bottom, 40)
-        }
-        .background(DN.cream)
-        .navigationTitle("Checkout")
-        .sheet(item: $placed) { order in
-            OrderSuccessView(order: order)
-        }
-    }
-}
+                .font(.caption.bold()).foregroundStyle(DN.green)
+                .padding(.horizontal, 18).padding(.vertical, 9)
+                .background(DN.green.opacity(0.12), in: Capsule())
 
-struct OrderSuccessView: View {
-    let order: Order
-    @Environment(\.dismiss) var dismiss
-    @State private var pop = false
-    var body: some View {
-        VStack(spacing: 18) {
-            Text("🎉").font(.system(size: 76))
-                .scaleEffect(pop ? 1.15 : 0.6)
-                .rotation3DEffect(.degrees(pop ? 18 : -18), axis: (x: 0.4, y: 1, z: 0))
-                .animation(.spring(response: 0.55, dampingFraction: 0.5), value: pop)
-            Text("Order placed").font(.title.bold())
-            Text("\(order.id) · \(aud(order.total)) · \(order.paymentMethod)")
-                .foregroundStyle(DN.muted)
-            Text("Pickup \(order.pickupTime.formatted(date: .abbreviated, time: .shortened))")
-                .font(.headline).foregroundStyle(DN.green)
-            GoldButton(title: "Done") { dismiss() }
+                Button {
+                    dismiss()
+                    store.showCart = false
+                    store.tab = 2
+                } label: {
+                    Label("Start New Order", systemImage: "cart.fill").fontWeight(.bold)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity).padding(.vertical, 16)
+                        .background(DN.orange, in: Capsule())
+                }
+                Button {
+                    dismiss()
+                    store.showCart = false
+                    store.tab = 5
+                } label: {
+                    Label("Logout", systemImage: "rectangle.portrait.and.arrow.right")
+                        .fontWeight(.bold).foregroundStyle(DN.orange)
+                        .frame(maxWidth: .infinity).padding(.vertical, 15)
+                        .overlay(Capsule().stroke(DN.border))
+                }
+            }
+            .padding(24)
         }
-        .padding(28)
-        .presentationDetents([.medium])
+        .background(.white)
         .onAppear { pop = true }
     }
 }

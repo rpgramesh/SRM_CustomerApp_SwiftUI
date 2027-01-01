@@ -77,3 +77,206 @@ struct GoldButton: View {
         .buttonStyle(.plain)
     }
 }
+
+extension DN {
+    static let brown = Color(red: 0.62, green: 0.20, blue: 0.04)   // payment header, as Flutter
+    static let orange = Color(red: 0.96, green: 0.32, blue: 0.05)  // success button, as Flutter
+}
+
+/// Real dish photo when the item has one; DN logo fallback otherwise,
+/// exactly like Flutter (Palak Paneer shows the logo).
+struct DishImage: View {
+    let item: MenuItem
+    var height: CGFloat = 104
+    var body: some View {
+        ZStack {
+            Color(red: 0.97, green: 0.94, blue: 0.90)
+            if let urlString = item.imageURL, let url = URL(string: urlString) {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        Image("DNLogo").resizable().scaledToFit().padding(18)
+                    }
+                }
+            } else {
+                Image("DNLogo").resizable().scaledToFit().padding(18)
+            }
+        }
+        .frame(height: height)
+        .frame(maxWidth: .infinity)
+        .clipped()
+    }
+}
+
+struct ThumbImage: View {
+    let imageURL: String?
+    let emoji: String
+    var size: CGFloat = 52
+    var body: some View {
+        ZStack {
+            Color(red: 0.97, green: 0.94, blue: 0.90)
+            if let imageURL, let url = URL(string: imageURL) {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        Image("DNLogo").resizable().scaledToFit().padding(6)
+                    }
+                }
+            } else {
+                Image("DNLogo").resizable().scaledToFit().padding(6)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+struct VegDot: View {
+    let vegetarian: Bool
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 3).stroke(vegetarian ? .green : .red, lineWidth: 1.5)
+                .frame(width: 13, height: 13)
+            Circle().fill(vegetarian ? .green : .red).frame(width: 6, height: 6)
+        }
+    }
+}
+
+/// Flutter header: DN logo, search pill, QR, cart + favourite badges, profile.
+struct DNHeader: View {
+    @EnvironmentObject var store: AppStore
+    var title: String? = nil
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Image("DNLogo").resizable().scaledToFit().frame(width: 42, height: 42)
+                HStack(spacing: 7) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(DN.muted)
+                    TextField("Search dishes", text: $store.searchText)
+                        .font(.subheadline)
+                        .autocorrectionDisabled()
+                    if !store.searchText.isEmpty {
+                        Button { store.searchText = "" } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(DN.muted)
+                        }
+                    }
+                }
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .background(.white, in: Capsule())
+                Button { store.showQR = true } label: {
+                    Image(systemName: "qrcode").font(.title3.bold()).foregroundStyle(DN.gold)
+                }
+                headerIcon("cart.fill", badge: store.cartCount) { store.showCart = true }
+                headerIcon("heart", badge: store.favourites.count) { store.showFavourites = true }
+                Button { store.showProfile = true } label: {
+                    Image(systemName: "person").font(.title3).foregroundStyle(.white)
+                }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            if let title {
+                Text(title).font(.headline).foregroundStyle(.white)
+                    .padding(.bottom, 10)
+            }
+        }
+        .background(DN.green)
+        .overlay(alignment: .bottom) { Rectangle().fill(DN.gold).frame(height: 1.5) }
+    }
+    private func headerIcon(_ system: String, badge: Int, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            ZStack(alignment: .topTrailing) {
+                Image(systemName: system).font(.title3).foregroundStyle(.white)
+                    .padding(3)
+                if badge > 0 {
+                    Text("\(badge)").font(.system(size: 10, weight: .black)).foregroundStyle(.white)
+                        .padding(.horizontal, 5).padding(.vertical, 1)
+                        .background(.red, in: Capsule())
+                        .offset(x: 7, y: -6)
+                }
+            }
+        }
+    }
+}
+
+/// Flutter branch bar: pin, "Delhi Nights - Cobblebank", chevron.
+struct BranchBar: View {
+    @EnvironmentObject var store: AppStore
+    var body: some View {
+        Menu {
+            ForEach(Branch.all) { branch in
+                Button { store.branch = branch } label: {
+                    Label("Delhi Nights - \(branch.name)",
+                          systemImage: store.branch.id == branch.id ? "checkmark.circle.fill" : "mappin.circle")
+                }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "mappin.and.ellipse").foregroundStyle(DN.gold)
+                Text("Delhi Nights - \(store.branch.name)")
+                    .font(.subheadline.bold()).foregroundStyle(.white)
+                Spacer()
+                Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(DN.gold)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 11)
+            .background(DN.green)
+        }
+    }
+}
+
+/// Flutter bottom bar: Menu / Offers / Home (DN logo) / Voice (gold mic) / Reorder / More.
+struct DNBottomBar: View {
+    @EnvironmentObject var store: AppStore
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 0) {
+            item(0, "Menu", "square.grid.2x2.fill")
+            item(1, "Offers", "tag.fill")
+            Button { store.tab = 2 } label: {
+                VStack(spacing: 2) {
+                    Image("DNLogo").resizable().scaledToFit()
+                        .frame(width: 44, height: 44)
+                        .padding(3)
+                        .background(store.tab == 2 ? DN.green : .white,
+                                    in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 13).stroke(DN.gold, lineWidth: 1.5))
+                        .offset(y: -8)
+                    Text("Home").font(.caption2.bold())
+                        .foregroundStyle(store.tab == 2 ? DN.green : DN.muted)
+                        .offset(y: -6)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            Button { store.tab = 3 } label: {
+                VStack(spacing: 2) {
+                    Image(systemName: "mic.fill")
+                        .font(.headline).foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(LinearGradient(colors: [DN.gold, .orange], startPoint: .top, endPoint: .bottom), in: Circle())
+                        .shadow(color: DN.gold.opacity(0.5), radius: 8, y: 4)
+                        .offset(y: -8)
+                    Text("Voice").font(.caption2.bold())
+                        .foregroundStyle(store.tab == 3 ? DN.green : DN.muted)
+                        .offset(y: -6)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            item(4, "Reorder", "arrow.counterclockwise")
+            item(5, "More", "ellipsis")
+        }
+        .padding(.horizontal, 6).padding(.top, 8).padding(.bottom, 4)
+        .background(.white)
+        .overlay(alignment: .top) { Rectangle().fill(DN.border).frame(height: 1) }
+        .shadow(color: .black.opacity(0.08), radius: 10, y: -4)
+    }
+    private func item(_ index: Int, _ label: String, _ system: String) -> some View {
+        Button { store.tab = index } label: {
+            VStack(spacing: 3) {
+                Image(systemName: system).font(.headline)
+                Text(label).font(.caption2.bold())
+            }
+            .foregroundStyle(store.tab == index ? DN.green : DN.muted)
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 2)
+        }
+    }
+}

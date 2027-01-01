@@ -75,3 +75,7 @@ yet because this build was prepared without the binary asset.
 - `Services/FirestoreREST.swift` - live menu reader, defensive parsing
 - `Services/FirebaseConfig.swift` - placeholders only, safe to commit
 - `Theme/Theme.swift` - colours, 3D tilt, cards, tiny icons
+
+## 1 Jan 2027 parity update
+
+Header/bottom bar/segment/categories/Special Offers/Popular/Cart/Rewards-Gift-Promo/Secure Payment/success-review/Reorder/More now match the Flutter screenshots. Pickup total never adds delivery fee or tax (GST included). Sample menu/account/order history are labelled in the app until Firebase iOS config, sign-in, Firestore writes and Stripe native wiring are done.

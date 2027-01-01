@@ -9,25 +9,37 @@ struct ReserveView: View {
     @State private var confirmed = false
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                BranchBar()
+            VStack(alignment: .leading, spacing: 15) {
                 ZStack(alignment: .bottomLeading) {
                     LinearGradient(colors: [DN.green, Color(red: 0.3, green: 0.18, blue: 0.05)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
-                    Text("🍽️").font(.system(size: 86)).offset(x: 240, y: -18)
+                    Text("🍽️").font(.system(size: 84)).offset(x: 238, y: -16)
                         .shadow(color: .black.opacity(0.4), radius: 14, y: 10)
                     VStack(alignment: .leading, spacing: 5) {
                         Text("Reserve a table").font(.title.bold()).foregroundStyle(.white)
-                        Text("Pre-order food, ready on arrival.").foregroundStyle(DN.gold)
+                        Text("Delhi Nights - \(store.branch.name) · Pre-order food, ready on arrival.")
+                            .font(.caption).foregroundStyle(DN.gold)
                     }.padding(18)
                 }
-                .frame(height: 150)
-                .clipShape(RoundedRectangle(cornerRadius: 24))
+                .frame(height: 148)
+                .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
                 .tilt3D()
 
                 VStack(spacing: 14) {
-                    DatePicker("Date and time", selection: $date, in: Date()..., displayedComponents: [.date, .hourAndMinute])
-                    Stepper("Guests: \(guests)", value: $guests, in: 1...8)
+                    DatePicker("Date and time", selection: $date, in: Date()...,
+                               displayedComponents: [.date, .hourAndMinute])
+                    HStack {
+                        Text("Guests").font(.subheadline.bold())
+                        Spacer()
+                        HStack(spacing: 12) {
+                            Button { guests = max(1, guests - 1) } label: { Image(systemName: "minus") }
+                            Text("\(guests)").font(.headline).frame(minWidth: 20)
+                            Button { guests = min(8, guests + 1) } label: { Image(systemName: "plus") }
+                        }
+                        .font(.subheadline.bold()).foregroundStyle(.white)
+                        .padding(.horizontal, 13).padding(.vertical, 9)
+                        .background(DN.green, in: Capsule())
+                    }
                     Picker("Duration", selection: $duration) {
                         Text("1 hour").tag(1.0)
                         Text("1.5 hours").tag(1.5)
@@ -47,10 +59,9 @@ struct ReserveView: View {
                     confirmed = true
                 }
             }
-            .padding(16).padding(.bottom, 86)
+            .padding(14).padding(.bottom, 18)
         }
         .background(DN.cream)
-        .navigationTitle("Reserve")
         .alert("Reservation details saved (trial)", isPresented: $confirmed) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -59,94 +70,163 @@ struct ReserveView: View {
     }
 }
 
+/// Flutter Offers tab: Special Offers grid + promo codes + special deals.
 struct OffersView: View {
     @EnvironmentObject var store: AppStore
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Special deals").font(.title3.bold())
-                ForEach(SampleData.deals) { deal in
-                    HStack(spacing: 14) {
-                        Text(deal.emoji).font(.system(size: 46))
-                            .frame(width: 76, height: 76)
-                            .background(LinearGradient(colors: [DN.gold.opacity(0.35), DN.cream], startPoint: .top, endPoint: .bottom),
-                                        in: RoundedRectangle(cornerRadius: 18))
-                            .shadow(color: DN.gold.opacity(0.4), radius: 9, y: 6)
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(deal.kind.uppercased()).font(.caption2.bold()).foregroundStyle(DN.gold)
-                            Text(deal.title).font(.headline).lineLimit(2)
-                            Text(deal.detail).font(.caption).foregroundStyle(DN.muted).lineLimit(2)
-                            Text(aud(deal.price)).font(.headline).foregroundStyle(DN.green)
+        VStack(spacing: 0) {
+            DNHeader(title: "Special Offers")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 15) {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 13) {
+                        ForEach(store.menu.filter(\.isSpecialOffer)) { item in DishCard(item: item) }
+                    }
+                    Text("Promo codes").font(.title3.bold())
+                    ForEach(SampleData.promos) { promo in
+                        HStack(spacing: 11) {
+                            TinyIcon(system: "ticket.fill", tint: .orange)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(promo.id) — \(promo.title)").font(.caption.bold()).lineLimit(1)
+                                Text(promo.note).font(.caption2).foregroundStyle(DN.muted).lineLimit(1)
+                            }
+                            Spacer()
+                            Button(store.appliedPromo?.id == promo.id ? "Applied" : "Apply") {
+                                store.applyPromo(promo)
+                                if store.cartCount > 0 { store.showCart = true }
+                            }
+                            .font(.caption.bold()).foregroundStyle(DN.green)
                         }
-                        Spacer()
+                        .padding(13).dnCard()
                     }
-                    .padding(14).dnCard().tilt3D()
-                }
-                Text("Sample deals - live special_deals need the Firestore rules publish, same as Flutter.")
-                    .font(.caption).foregroundStyle(DN.muted)
-                Text("Promo codes").font(.title3.bold())
-                HStack(spacing: 12) {
-                    TinyIcon(system: "ticket.fill", tint: .orange)
-                    VStack(alignment: .leading) {
-                        Text("WELCOME10").font(.headline)
-                        Text("10% off pickup orders A$30+ (sample check)").font(.caption).foregroundStyle(DN.muted)
+                    Text("Special deals").font(.title3.bold())
+                    ForEach(SampleData.deals) { deal in
+                        HStack(spacing: 14) {
+                            Text(deal.emoji).font(.system(size: 44))
+                                .frame(width: 74, height: 74)
+                                .background(LinearGradient(colors: [DN.gold.opacity(0.35), DN.cream], startPoint: .top, endPoint: .bottom),
+                                            in: RoundedRectangle(cornerRadius: 17))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(deal.kind.uppercased()).font(.caption2.bold()).foregroundStyle(DN.gold)
+                                Text(deal.title).font(.headline).lineLimit(2)
+                                Text(deal.detail).font(.caption).foregroundStyle(DN.muted).lineLimit(2)
+                                Text(aud(deal.price)).font(.headline).foregroundStyle(DN.green)
+                            }
+                            Spacer()
+                        }
+                        .padding(13).dnCard().tilt3D()
                     }
-                    Spacer()
+                    Text("Sample deals - live special_deals need the Firestore rules publish, same as Flutter.")
+                        .font(.caption).foregroundStyle(DN.muted)
                 }
-                .padding(14).dnCard()
+                .padding(14).padding(.bottom, 18)
             }
-            .padding(16).padding(.bottom, 86)
+            .background(DN.cream)
         }
-        .background(DN.cream)
-        .navigationTitle("Offers")
     }
 }
 
+/// Flutter Reorder tab: order cards, editable quantities, Total, Reorder.
 struct OrdersView: View {
     @EnvironmentObject var store: AppStore
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if store.orders.isEmpty {
-                    VStack(spacing: 12) {
-                        Text("🧾").font(.system(size: 60))
-                        Text("No orders yet").font(.headline)
-                        Text("Your pickup orders and reorder will show here.").foregroundStyle(DN.muted)
-                    }.frame(maxWidth: .infinity).padding(.vertical, 60)
-                }
-                ForEach(store.orders) { order in
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(order.id).font(.headline)
-                                Text("Pickup \(order.pickupTime.formatted(date: .abbreviated, time: .shortened))")
-                                    .font(.caption).foregroundStyle(DN.muted)
-                            }
-                            Spacer()
-                            Text(aud(order.total)).font(.headline).foregroundStyle(DN.green)
-                        }
-                        StatusTimeline(status: order.status)
-                        ForEach(order.items, id: \.name) { line in
-                            HStack {
-                                Text("\(line.quantity) × \(line.name)").font(.subheadline)
-                                Spacer()
-                                Text(aud(line.price * Double(line.quantity))).font(.subheadline)
-                            }
-                        }
-                        Button {
-                            store.reorder(order)
-                        } label: {
-                            Label("Reorder", systemImage: "arrow.counterclockwise.circle.fill")
-                                .font(.subheadline.bold()).foregroundStyle(DN.green)
-                        }
+        VStack(spacing: 0) {
+            DNHeader(title: "Reorder")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 15) {
+                    if store.usingSampleMenu {
+                        Label("Sample order history until sign-in + Firestore orders are wired.",
+                              systemImage: "info.circle.fill")
+                            .font(.caption2).foregroundStyle(DN.muted)
                     }
-                    .padding(16).dnCard()
+                    if store.orders.isEmpty {
+                        VStack(spacing: 12) {
+                            Text("🧾").font(.system(size: 58))
+                            Text("No orders yet").font(.headline)
+                            Text("Your pickup orders and reorder will show here.").foregroundStyle(DN.muted)
+                        }.frame(maxWidth: .infinity).padding(.vertical, 60)
+                    }
+                    ForEach(store.orders) { order in
+                        ReorderCard(order: order)
+                    }
+                }
+                .padding(14).padding(.bottom, 18)
+            }
+            .background(DN.cream)
+        }
+    }
+}
+
+struct ReorderCard: View {
+    @EnvironmentObject var store: AppStore
+    let order: Order
+    @State private var quantities: [Int] = []
+
+    private var total: Double {
+        zip(order.items, quantities).reduce(0) { $0 + $1.0.price * Double($1.1) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Label("Order #\(order.id)", systemImage: "doc.text")
+                    .font(.headline)
+                Spacer()
+                Text(order.status.label).font(.caption.bold()).foregroundStyle(.green)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Color.green.opacity(0.14), in: Capsule())
+            }
+            Label(order.createdAt.formatted(date: .numeric, time: .omitted), systemImage: "calendar")
+                .font(.caption.bold()).foregroundStyle(DN.muted)
+                .padding(.top, 7)
+            Divider().padding(.vertical, 11)
+            ForEach(Array(order.items.enumerated()), id: \.offset) { index, line in
+                HStack(spacing: 11) {
+                    ThumbImage(imageURL: line.imageURL, emoji: line.emoji)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\(quantities.indices.contains(index) ? quantities[index] : line.quantity) × \(line.name)")
+                            .font(.subheadline.bold()).lineLimit(1)
+                        Text("Food · \(aud(line.price)) each").font(.caption).foregroundStyle(DN.muted)
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 6) {
+                        Text(aud(line.price * Double(quantities.indices.contains(index) ? quantities[index] : line.quantity)))
+                            .font(.caption.bold()).foregroundStyle(DN.muted)
+                        HStack(spacing: 11) {
+                            Button {
+                                if quantities.indices.contains(index) { quantities[index] = max(0, quantities[index] - 1) }
+                            } label: { Image(systemName: "minus").foregroundStyle(DN.green) }
+                            Text("\(quantities.indices.contains(index) ? quantities[index] : line.quantity)")
+                                .font(.subheadline.bold())
+                            Button {
+                                if quantities.indices.contains(index) { quantities[index] += 1 }
+                            } label: { Image(systemName: "plus").foregroundStyle(DN.green) }
+                        }
+                        .font(.caption.bold())
+                        .padding(.horizontal, 11).padding(.vertical, 7)
+                        .overlay(Capsule().stroke(DN.border, lineWidth: 1))
+                    }
+                }
+                .padding(.vertical, 7)
+            }
+            Divider().padding(.vertical, 11)
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Total").font(.caption).foregroundStyle(DN.muted)
+                    Text(aud(total)).font(.headline)
+                }
+                Spacer()
+                Button {
+                    store.reorder(items: zip(order.items, quantities).map { ($0.0, $0.1) })
+                    if store.cartCount > 0 { store.showCart = true }
+                } label: {
+                    Text("Reorder").font(.subheadline.bold()).foregroundStyle(.white)
+                        .padding(.horizontal, 26).padding(.vertical, 12)
+                        .background(DN.green, in: Capsule())
                 }
             }
-            .padding(16).padding(.bottom, 86)
         }
-        .background(DN.cream)
-        .navigationTitle("My Orders")
+        .padding(15).dnCard()
+        .onAppear { if quantities.isEmpty { quantities = order.items.map(\.quantity) } }
     }
 }
 

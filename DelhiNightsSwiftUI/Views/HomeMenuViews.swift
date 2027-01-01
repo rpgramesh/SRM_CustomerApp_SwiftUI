@@ -1,76 +1,18 @@
 import SwiftUI
 
-struct BranchBar: View {
-    @EnvironmentObject var store: AppStore
-    var body: some View {
-        Menu {
-            ForEach(Branch.all) { branch in
-                Button {
-                    store.branch = branch
-                } label: {
-                    Label(branch.name, systemImage: store.branch.id == branch.id ? "checkmark.circle.fill" : "storefront")
-                }
-            }
-        } label: {
-            HStack(spacing: 8) {
-                TinyIcon(system: "storefront.fill", tint: DN.green)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(store.branch.name).font(.subheadline.bold()).foregroundStyle(DN.ink)
-                    Text("Pickup only · \(store.branch.address)")
-                        .font(.caption2).foregroundStyle(DN.muted).lineLimit(1)
-                }
-                Spacer()
-                Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(DN.gold)
-            }
-            .padding(12)
-            .dnCard()
-        }
-    }
-}
-
-struct HeroCard: View {
-    @State private var float = false
-    var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            LinearGradient(colors: [DN.green, DN.deepGreen, Color(red: 0.35, green: 0.16, blue: 0.05)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            Circle().fill(DN.gold.opacity(0.25)).frame(width: 190).offset(x: 210, y: -70)
-            Text("🍛").font(.system(size: 104))
-                .rotation3DEffect(.degrees(float ? 14 : -14), axis: (x: 0.4, y: 1, z: 0), perspective: 0.6)
-                .offset(x: 225, y: float ? -14 : 4)
-                .shadow(color: .black.opacity(0.4), radius: 16, y: 12)
-                .animation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true), value: float)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Order ahead,\npick up fresh")
-                    .font(.system(size: 28, weight: .black, design: .rounded)).foregroundStyle(.white)
-                Text("No queue. Hot from the tandoor.")
-                    .font(.subheadline).foregroundStyle(DN.gold)
-            }
-            .padding(18)
-        }
-        .frame(height: 178)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(DN.gold.opacity(0.55), lineWidth: 1))
-        .onAppear { float = true }
-    }
-}
+enum HomeMode { case home, menu }
 
 struct DishCard: View {
     @EnvironmentObject var store: AppStore
     let item: MenuItem
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 7) {
             ZStack(alignment: .topTrailing) {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(LinearGradient(colors: [DN.cream, DN.border.opacity(0.65)], startPoint: .top, endPoint: .bottom))
-                    .frame(height: 104)
-                Text(item.emoji).font(.system(size: 56))
-                    .frame(maxWidth: .infinity).frame(height: 104)
-                    .shadow(color: DN.green.opacity(0.25), radius: 8, y: 7)
+                DishImage(item: item, height: 108)
                 Button { store.toggleFavourite(item) } label: {
                     Image(systemName: store.favourites.contains(item.id) ? "heart.fill" : "heart")
-                        .foregroundStyle(.red)
-                        .padding(7).background(.white.opacity(0.92), in: Circle())
+                        .foregroundStyle(store.favourites.contains(item.id) ? .red : DN.muted)
+                        .padding(7).background(.white.opacity(0.94), in: Circle())
                 }
                 .padding(8)
                 if !item.isAvailable {
@@ -81,22 +23,30 @@ struct DishCard: View {
                         .padding(8)
                 }
             }
-            Text(item.name).font(.subheadline.bold()).foregroundStyle(DN.ink).lineLimit(1)
-            Text(item.detail).font(.caption).foregroundStyle(DN.muted).lineLimit(2)
-                .frame(height: 30, alignment: .top)
-            HStack {
-                Text(aud(item.price)).font(.headline).foregroundStyle(DN.green)
-                Spacer()
-                StepperControl(item: item)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    VegDot(vegetarian: item.isVegetarian)
+                    Text(item.name).font(.subheadline.bold()).foregroundStyle(DN.ink).lineLimit(1)
+                }
+                Text(item.detail).font(.caption).foregroundStyle(DN.muted).lineLimit(1)
+                HStack {
+                    Text(aud(item.price)).font(.subheadline.bold()).foregroundStyle(DN.ink)
+                    Spacer()
+                    StepperControl(item: item)
+                }
             }
+            .padding(.horizontal, 11).padding(.bottom, 11)
         }
-        .padding(12)
-        .dnCard()
+        .background(.white)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(DN.border, lineWidth: 1))
+        .shadow(color: DN.green.opacity(0.08), radius: 9, y: 5)
         .opacity(item.isAvailable ? 1 : 0.62)
         .tilt3D()
     }
 }
 
+/// Flutter stepper: green + circle, then dark-green pill "- qty +".
 struct StepperControl: View {
     @EnvironmentObject var store: AppStore
     let item: MenuItem
@@ -105,78 +55,179 @@ struct StepperControl: View {
         if qty == 0 {
             Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { store.add(item) } } label: {
                 Image(systemName: "plus").font(.headline.bold()).foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 38, height: 38)
                     .background(DN.green, in: Circle())
-                    .overlay(Circle().stroke(DN.gold, lineWidth: 1.5))
                     .shadow(color: DN.green.opacity(0.35), radius: 7, y: 4)
             }
             .disabled(!item.isAvailable)
         } else {
-            HStack(spacing: 10) {
-                Button { store.setQuantity(item, qty - 1) } label: { Image(systemName: "minus.circle.fill") }
-                Text("\(qty)").font(.headline).frame(minWidth: 18)
-                Button { store.add(item) } label: { Image(systemName: "plus.circle.fill") }
+            HStack(spacing: 12) {
+                Button { store.setQuantity(item, qty - 1) } label: { Image(systemName: "minus") }
+                Text("\(qty)").font(.subheadline.bold()).frame(minWidth: 16)
+                Button { store.add(item) } label: { Image(systemName: "plus") }
             }
-            .font(.title3).foregroundStyle(DN.green)
+            .font(.subheadline.bold()).foregroundStyle(.white)
+            .padding(.horizontal, 13).padding(.vertical, 9)
+            .background(DN.green, in: Capsule())
+        }
+    }
+}
+
+struct CategoryTile: View {
+    let name: String
+    let selected: Bool
+    let action: () -> Void
+    private var emoji: String {
+        switch name {
+        case "All": return "🍽️"
+        case "Sweets": return "🍰"
+        case "Tiffin Curries": return "🍛"
+        case "Tiffin Packs": return "🍱"
+        case "Jumbo Packs": return "🥘"
+        case "Bulk Packs": return "📦"
+        case "Snacks": return "🥨"
+        default: return "🍴"
+        }
+    }
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                Text(emoji).font(.system(size: 27))
+                Text(name).font(.caption2.bold()).lineLimit(1)
+            }
+            .foregroundStyle(selected ? .white : DN.ink)
+            .frame(width: 76, height: 72)
+            .background(selected ? DN.green : .white,
+                        in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .stroke(selected ? DN.gold : DN.border, lineWidth: selected ? 1.5 : 1))
         }
     }
 }
 
 struct HomeView: View {
     @EnvironmentObject var store: AppStore
-    @State private var search = ""
+    let mode: HomeMode
     @State private var category = "All"
-    private var shown: [MenuItem] {
+    @State private var segment = "Menu"   // Menu / Reserve / Pickup / Offers
+
+    private var searched: [MenuItem] {
         store.menu.filter {
-            (category == "All" || $0.category == category) &&
-            (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search))
+            store.searchText.isEmpty ||
+            $0.name.localizedCaseInsensitiveContains(store.searchText) ||
+            $0.category.localizedCaseInsensitiveContains(store.searchText)
         }
     }
+    private var shown: [MenuItem] {
+        searched.filter { category == "All" || $0.category == category }
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                BranchBar()
-                HeroCard()
-                if store.usingSampleMenu {
-                    Label("Sample menu shown. Add Firebase iOS config to load the live 180-item menu.",
-                          systemImage: "info.circle.fill")
-                        .font(.caption).foregroundStyle(DN.muted)
-                }
-                Text("Popular").font(.title3.bold()).foregroundStyle(DN.ink)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 14) {
-                        ForEach(store.menu.filter(\.isPopular)) { item in
-                            DishCard(item: item).frame(width: 205)
-                        }
-                    }.padding(.vertical, 4)
-                }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 9) {
-                        ForEach(store.categories, id: \.self) { cat in
-                            Button { withAnimation { category = cat } } label: {
-                                Text(cat).font(.subheadline.bold())
-                                    .padding(.horizontal, 15).padding(.vertical, 9)
-                                    .foregroundStyle(category == cat ? .white : DN.green)
-                                    .background(category == cat ? DN.green : .white, in: Capsule())
-                                    .overlay(Capsule().stroke(DN.border, lineWidth: 1))
-                            }
-                        }
-                    }
-                }
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
-                    ForEach(shown) { item in DishCard(item: item) }
-                }
+        VStack(spacing: 0) {
+            DNHeader()
+            BranchBar()
+            if segment == "Reserve" {
+                ReserveView()
+            } else if segment == "Offers" {
+                OffersView()
+            } else {
+                menuScroll
             }
-            .padding(16)
-            .padding(.bottom, 86)
         }
         .background(DN.cream)
-        .navigationTitle("Delhi Nights")
-        .searchable(text: $search, prompt: "Search dishes")
         .task {
             if let live = try? await FirestoreREST.fetchMenu(), !live.isEmpty {
                 store.menu = live
                 store.usingSampleMenu = false
+            }
+        }
+    }
+
+    private var menuScroll: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 15) {
+                segmentBar
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(store.categories, id: \.self) { cat in
+                            CategoryTile(name: cat, selected: category == cat) {
+                                withAnimation { category = cat }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 2).padding(.vertical, 2)
+                }
+                if store.usingSampleMenu {
+                    Label("Sample menu matching Flutter. Live 180-item menu loads after Firebase iOS config.",
+                          systemImage: "info.circle.fill")
+                        .font(.caption2).foregroundStyle(DN.muted)
+                }
+                if category == "All" && store.searchText.isEmpty {
+                    Text("Special Offers").font(.title3.bold()).foregroundStyle(DN.ink)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 13) {
+                            ForEach(store.menu.filter(\.isSpecialOffer)) { item in
+                                DishCard(item: item).frame(width: 168)
+                            }
+                        }
+                        .padding(.vertical, 3)
+                    }
+                    Text("Popular Dishes").font(.title3.bold()).foregroundStyle(DN.ink)
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 13) {
+                        ForEach(store.menu.filter(\.isPopular)) { item in DishCard(item: item) }
+                    }
+                } else {
+                    Text(category == "All" ? "Results" : category)
+                        .font(.title3.bold()).foregroundStyle(DN.ink)
+                    if shown.isEmpty {
+                        Text("No dishes found.").foregroundStyle(DN.muted)
+                    }
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 13) {
+                        ForEach(shown) { item in DishCard(item: item) }
+                    }
+                }
+            }
+            .padding(14)
+            .padding(.bottom, 18)
+        }
+    }
+
+    /// Flutter segment: Menu / Reserve (badge) / Pickup (badge) / Offers.
+    private var segmentBar: some View {
+        HStack(spacing: 0) {
+            segmentItem("Menu", "fork.knife", badge: 0)
+            segmentItem("Reserve", "chair.fill", badge: store.orders.count)
+            segmentItem("Pickup", "takeoutbag.and.cup.and.straw.fill", badge: store.cartCount)
+            segmentItem("Offers", "gift.fill", badge: 0)
+        }
+        .padding(5)
+        .background(.white, in: Capsule())
+        .overlay(Capsule().stroke(DN.border, lineWidth: 1))
+    }
+
+    private func segmentItem(_ label: String, _ system: String, badge: Int) -> some View {
+        Button {
+            if label == "Pickup" {
+                store.showCart = true
+            } else {
+                withAnimation { segment = label }
+            }
+        } label: {
+            ZStack(alignment: .topTrailing) {
+                HStack(spacing: 5) {
+                    Image(systemName: system).font(.caption.bold())
+                    Text(label).font(.subheadline.bold()).lineLimit(1)
+                }
+                .foregroundStyle(segment == label ? .white : DN.green)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(segment == label ? DN.green : .clear, in: Capsule())
+                if badge > 0 {
+                    Text("\(badge)").font(.system(size: 10, weight: .black)).foregroundStyle(DN.green)
+                        .padding(.horizontal, 5).padding(.vertical, 1)
+                        .background(DN.gold, in: Capsule())
+                        .offset(x: -4, y: -4)
+                }
             }
         }
     }
