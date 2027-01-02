@@ -72,3 +72,6 @@ Notifications (live, unread, mark read, settings filter), Settings
 Favourites. Marker "Profile build 10", v1.0.9 (10).
 Still pending: Stripe native/saved cards + gift-card buy, Apple sign-in,
 Facebook Meta gate, FCM/APNs, special_deals rules publish, TestFlight.
+
+Build 11: MainActor compile fix (copyToPasteboard @MainActor),
+marker "Compile-fix build 11", v1.0.10 (11). Compile pending Xcode.

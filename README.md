@@ -159,3 +159,11 @@ gated on Stripe native test + server verification), Order History with
 reservations, Track Order pickup timeline (no delivery), Notifications
 with unread/mark-read, Settings with saved toggles, Favourites, logout.
 Branch bar marker: "Profile build 10".
+
+## 2 Jan 2027 Compile-fix build 11 update
+Fixed MainActor compile error in ProfilePagesViews copyToPasteboard
+(AppStore is @MainActor; helper now @MainActor). Audited all other
+store mutations: they sit in SwiftUI View/button actions or
+@MainActor classes (AppStore/FirebaseService/VoiceAssistant), and
+Firebase/voice callbacks hop to @MainActor. Marker
+"Compile-fix build 11", v1.0.10 (11).

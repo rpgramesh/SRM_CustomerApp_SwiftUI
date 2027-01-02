@@ -87,6 +87,7 @@ private struct SignInGate: View {
     }
 }
 
+@MainActor
 private func copyToPasteboard(_ text: String, store: AppStore, message: String) {
     UIPasteboard.general.string = text
     store.lastMessage = message
@@ -845,7 +846,7 @@ struct SettingsPage: View {
                 }
             }
             section("About") {
-                row("App Version", DN.buildMarker, "v1.0.9 (10)")
+                row("App Version", DN.buildMarker, "v1.0.10 (11)")
                 linkRow("person.crop.circle.badge.questionmark", "Contact Support") {
                     sheetText = ("Contact Support",
                         "Delhi Nights - \(store.branch.name)\n\(store.branch.address)\n\(store.storeSettings.statusText)\nPickup only.")
