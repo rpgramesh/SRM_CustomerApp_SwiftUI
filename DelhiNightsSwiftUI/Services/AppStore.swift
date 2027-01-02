@@ -374,7 +374,9 @@ final class AppStore: ObservableObject {
             status: .pending,
             pickupTime: pickupTime,
             paymentMethod: paymentMethod,
-            createdAt: Date()
+            createdAt: Date(),
+            subtotal: subtotal,
+            discountAmount: promoDiscount + rewardsDiscount + giftDiscount
         )
         if firebaseConfigured && isSignedIn {
             let uid = FirebaseService.shared.currentUser?.uid ?? ""

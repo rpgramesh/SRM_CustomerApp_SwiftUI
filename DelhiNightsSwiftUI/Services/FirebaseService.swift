@@ -611,7 +611,10 @@ final class FirebaseService {
                      paymentMethod: data["paymentMethod"] as? String ?? "",
                      createdAt: date(data["orderTime"] ?? data["createdAt"]),
                      paymentStatus: data["paymentStatus"] as? String ?? "",
-                     promoCode: data["promoCode"] as? String ?? "")
+                     promoCode: data["promoCode"] as? String ?? "",
+                     subtotal: (data["subtotal"] as? NSNumber)?.doubleValue ?? 0,
+                     discountAmount: (data["discountAmount"] as? NSNumber)?.doubleValue
+                        ?? (data["promoDiscount"] as? NSNumber)?.doubleValue ?? 0)
     }
 
     /// Firebase ID token for the payment server (saved cards, sheet).

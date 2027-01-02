@@ -136,6 +136,8 @@ struct Order: Identifiable, Codable {
     var createdAt: Date
     var paymentStatus: String = ""
     var promoCode: String = ""
+    var subtotal: Double = 0
+    var discountAmount: Double = 0
 }
 
 struct OrderItem: Codable, Hashable {

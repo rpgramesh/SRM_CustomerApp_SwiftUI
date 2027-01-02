@@ -633,6 +633,15 @@ struct OrderHistoryPage: View {
                         .font(.caption).foregroundStyle(DN.muted)
                 }
             }
+            if order.discountAmount > 0.005 {
+                HStack {
+                    Text(order.promoCode.isEmpty ? "Discount" : "Discount (\(order.promoCode))")
+                        .font(.caption).foregroundStyle(.green)
+                    Spacer()
+                    Text("-AUD \(String(format: "%.2f", order.discountAmount))")
+                        .font(.caption.bold()).foregroundStyle(.green)
+                }
+            }
             Divider()
             HStack {
                 Text(order.paymentStatus.lowercased() == "pay_at_counter" ? "Pay at counter" : "Payment successful")

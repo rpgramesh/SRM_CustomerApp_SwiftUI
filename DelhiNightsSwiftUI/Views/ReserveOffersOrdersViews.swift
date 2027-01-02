@@ -369,8 +369,22 @@ struct ReorderCard: View {
     let order: Order
     @State private var quantities: [Int] = []
 
-    private var total: Double {
+    private var itemsTotal: Double {
         zip(order.items, quantities).reduce(0) { $0 + $1.0.price * Double($1.1) }
+    }
+    private var quantitiesUnchanged: Bool {
+        quantities.isEmpty || quantities == order.items.map(\.quantity)
+    }
+    /// Payable total matches Admin/POS totalAmount: items minus
+    /// promo/rewards/gift discount. Edited quantities are a new
+    /// reorder, so they show the plain items total instead.
+    private var discount: Double {
+        if order.discountAmount > 0 { return order.discountAmount }
+        let items = order.items.reduce(0) { $0 + $1.price * Double($1.quantity) }
+        return max(0, items - order.total)
+    }
+    private var total: Double {
+        quantitiesUnchanged && order.total > 0 ? order.total : itemsTotal
     }
 
     var body: some View {
@@ -418,9 +432,24 @@ struct ReorderCard: View {
                 .padding(.vertical, 7)
             }
             Divider().padding(.vertical, 11)
+            if quantitiesUnchanged && discount > 0.005 {
+                HStack {
+                    Text("Subtotal").font(.caption).foregroundStyle(DN.muted)
+                    Spacer()
+                    Text(aud(order.subtotal > 0 ? order.subtotal : total + discount))
+                        .font(.caption).foregroundStyle(DN.muted)
+                }.padding(.bottom, 3)
+                HStack {
+                    Text(order.promoCode.isEmpty ? "Discount" : "Discount (\(order.promoCode))")
+                        .font(.caption).foregroundStyle(.green)
+                    Spacer()
+                    Text("-" + aud(discount)).font(.caption.bold()).foregroundStyle(.green)
+                }.padding(.bottom, 7)
+            }
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Total").font(.caption).foregroundStyle(DN.muted)
+                    Text(quantitiesUnchanged ? "Total payable" : "Reorder total")
+                        .font(.caption).foregroundStyle(DN.muted)
                     Text(aud(total)).font(.headline)
                 }
                 Spacer()
