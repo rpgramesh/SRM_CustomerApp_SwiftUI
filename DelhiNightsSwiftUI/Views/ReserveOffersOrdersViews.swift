@@ -62,8 +62,11 @@ struct ReserveView: View {
                     }
                 }
             }
-            .padding(14).padding(.bottom, 18)
+            .padding(14).padding(.bottom, 24)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .scrollIndicators(.visible)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DN.cream)
         .alert(store.firebaseConfigured && store.isSignedIn ? "Reservation sent to Admin" : "Reservation details saved (trial)", isPresented: $confirmed) {
             Button("OK", role: .cancel) {}
@@ -121,8 +124,11 @@ struct OffersView: View {
                     Text("Sample deals - live special_deals need the Firestore rules publish, same as Flutter.")
                         .font(.caption).foregroundStyle(DN.muted)
                 }
-                .padding(14).padding(.bottom, 18)
+                .padding(14).padding(.bottom, 24)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollIndicators(.visible)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(DN.cream)
         }
     }
@@ -152,8 +158,11 @@ struct OrdersView: View {
                         ReorderCard(order: order)
                     }
                 }
-                .padding(14).padding(.bottom, 18)
+                .padding(14).padding(.bottom, 24)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollIndicators(.visible)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(DN.cream)
         }
     }

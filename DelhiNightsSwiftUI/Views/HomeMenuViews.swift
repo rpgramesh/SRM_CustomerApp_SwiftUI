@@ -188,8 +188,11 @@ struct HomeView: View {
                 }
             }
             .padding(14)
-            .padding(.bottom, 18)
+            .padding(.bottom, 24)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .scrollIndicators(.visible)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// Flutter segment: Menu / Reserve (badge) / Pickup (badge) / Offers.

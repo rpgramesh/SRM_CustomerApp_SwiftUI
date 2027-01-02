@@ -91,8 +91,9 @@ struct VoiceView: View {
     var body: some View {
         VStack(spacing: 0) {
             DNHeader(title: "Voice")
+            ScrollView {
             VStack(spacing: 24) {
-            Spacer()
+            Spacer(minLength: 24)
             ZStack {
                 Circle().stroke(DN.gold.opacity(0.5), lineWidth: 3)
                     .frame(width: pulse ? 230 : 190)
@@ -113,8 +114,12 @@ struct VoiceView: View {
                     .multilineTextAlignment(.center).padding(.horizontal)
             }
             Text(voice.reply).foregroundStyle(DN.muted).multilineTextAlignment(.center).padding(.horizontal)
-            Spacer()
+            Spacer(minLength: 24)
             }
+            .padding(.vertical, 24)
+            .frame(maxWidth: .infinity)
+            }
+            .scrollIndicators(.visible)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(DN.cream)
@@ -173,8 +178,11 @@ struct MoreView: View {
                         .font(.caption2).foregroundStyle(DN.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(14).padding(.bottom, 18)
+                .padding(14).padding(.bottom, 24)
+                .frame(maxWidth: .infinity)
             }
+            .scrollIndicators(.visible)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(red: 0.99, green: 0.96, blue: 0.94))
         }
     }

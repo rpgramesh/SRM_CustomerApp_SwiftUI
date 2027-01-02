@@ -10,7 +10,7 @@ enum DN {
     static let muted = Color(red: 0.42, green: 0.45, blue: 0.43)
     static let cardRadius: CGFloat = 20
     // Visible build marker: proves the parity build is the one running.
-    static let buildMarker = "Parity build 2"
+    static let buildMarker = "Scroll fix build 3"
 }
 
 func aud(_ value: Double) -> String {
@@ -25,8 +25,8 @@ struct Tilt3D: ViewModifier {
             .rotation3DEffect(.degrees(Double(tilt.height) / -6), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
             .rotation3DEffect(.degrees(Double(tilt.width) / 6), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
             .shadow(color: DN.green.opacity(0.18), radius: 14, x: tilt.width / 4, y: 10)
-            .gesture(
-                DragGesture(minimumDistance: 14)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 18)
                     .onChanged { v in
                         tilt = CGSize(width: max(-36, min(36, v.translation.width)),
                                       height: max(-36, min(36, v.translation.height)))

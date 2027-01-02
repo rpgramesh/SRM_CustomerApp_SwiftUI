@@ -38,8 +38,11 @@ struct CartView: View {
                         rewardsCard
                     }
                 }
-                .padding(14)
+                .padding(14).padding(.bottom, 24)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollIndicators(.visible)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(DN.cream)
 
             if !store.cart.isEmpty {
@@ -57,8 +60,11 @@ struct CartView: View {
                 .background(.white)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sheet(isPresented: $showPayment) {
             NavigationStack { PaymentView() }.environmentObject(store)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
         }
     }
 
@@ -255,8 +261,11 @@ struct PaymentView: View {
                     Text(store.firebaseConfigured ? (store.isSignedIn ? "Signed in: order writes live to Firestore orders for Admin. Stripe native is pending, card is test only - no live money." : "Sign in from Profile first so the order reaches Admin.") : "Firebase setup pending (real GoogleService-Info.plist). Trial order only. Stripe native pending - no live money.")
                         .font(.caption2).foregroundStyle(DN.muted)
                 }
-                .padding(15)
+                .padding(15).padding(.bottom, 24)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollIndicators(.visible)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(red: 0.99, green: 0.96, blue: 0.93))
 
             Button {
@@ -279,8 +288,11 @@ struct PaymentView: View {
             .padding(14)
             .background(.white)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sheet(item: $placed) { order in
             PaymentSuccessView(order: order).environmentObject(store)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
         }
     }
 
@@ -439,8 +451,11 @@ struct PaymentSuccessView: View {
                         .overlay(Capsule().stroke(DN.border))
                 }
             }
-            .padding(24)
+            .padding(24).padding(.bottom, 24)
+            .frame(maxWidth: .infinity)
         }
+        .scrollIndicators(.visible)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.white)
         .onAppear { pop = true }
     }

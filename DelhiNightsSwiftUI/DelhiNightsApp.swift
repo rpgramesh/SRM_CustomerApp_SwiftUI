@@ -41,15 +41,23 @@ struct RootView: View {
         }
         .sheet(isPresented: $store.showCart) {
             NavigationStack { CartView() }.environmentObject(store)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $store.showProfile) {
             NavigationStack { ProfileView() }.environmentObject(store)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $store.showFavourites) {
             NavigationStack { FavouritesView() }.environmentObject(store)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $store.showQR) {
             QRInfoView().environmentObject(store)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
         }
         .alert("Delhi Nights", isPresented: Binding(
             get: { store.lastMessage != nil },
@@ -73,7 +81,7 @@ struct QRInfoView: View {
             GoldButton(title: "Done") { dismiss() }
         }
         .padding(28)
-        .presentationDetents([.medium])
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -123,6 +131,7 @@ struct ProfileView: View {
                 Text("\(store.rewardPoints) points · \(aud(store.memberMoney)) member money\(store.isSignedIn ? "" : " (sample account)")")
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("Profile")
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
     }
@@ -143,8 +152,11 @@ struct FavouritesView: View {
                     ForEach(favs) { item in DishCard(item: item) }
                 }
             }
-            .padding(16)
+            .padding(16).padding(.bottom, 24)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .scrollIndicators(.visible)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DN.cream)
         .navigationTitle("Favourites")
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
