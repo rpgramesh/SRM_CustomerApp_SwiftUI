@@ -189,9 +189,7 @@ struct MoreView: View {
             DNHeader(title: "More")
             ScrollView(.vertical, showsIndicators: true) {
                 VStack(spacing: 13) {
-                    card("Payment Details", "Cards, gift cards and payment options", "creditcard.fill", .yellow) {
-                        store.showCart = true
-                    }
+                    navCard("Payment Details", "Saved cards, gift cards and payment options", "creditcard.fill", .yellow) { PaymentDetailsPage() }
                     navCard("My Orders", "Pickup orders and table reservations", "bag.fill", .pink) { OrderHistoryPage() }
                     navCard("Notifications", store.notifications.isEmpty ? "Order updates, offers and rewards" : "\(store.unreadNotifications) unread · \(store.notifications.count) updates", "bell.fill", .yellow) { NotificationsPage() }
                     navCard("Inbox", "Messages from Delhi Nights", "envelope.fill", .blue) { NotificationsPage() }
@@ -238,7 +236,7 @@ struct MoreView: View {
                     }
                     .padding(15).dnCard()
 
-                    Text(store.firebaseConfigured ? "Firebase delhinightsapps connected. Pickup only. Stripe native, Apple sign-in and FCM pending." : "Firebase setup pending: add real GoogleService-Info.plist. Pickup only.")
+                    Text(store.firebaseConfigured ? "Firebase delhinightsapps connected. Pickup only. Stripe test payments live via payment server. Apple sign-in and FCM pending." : "Firebase setup pending: add real GoogleService-Info.plist. Pickup only.")
                         .font(.caption2).foregroundStyle(DN.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }

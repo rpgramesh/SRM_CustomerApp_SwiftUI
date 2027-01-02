@@ -9,6 +9,9 @@ struct ReserveView: View {
     @State private var confirmed = false
     @State private var specialRequests = ""
     @State private var showQR = false
+    @StateObject private var checkout = StripeCheckout()
+    @State private var payNote = ""
+    @State private var pendingPaid: (reservationId: String, intentId: String)? = nil
     var body: some View {
         ScrollView(.vertical, showsIndicators: true) {
             VStack(alignment: .leading, spacing: 15) {
@@ -57,7 +60,7 @@ struct ReserveView: View {
                     }.pickerStyle(.segmented)
                     Picker("Payment", selection: $payment) {
                         Text("Pay at Counter").tag("Pay at Counter")
-                        Text("Pay Now (test)").tag("Pay Now")
+                        Text("Pay Now (Stripe test)").tag("Pay Now")
                     }.pickerStyle(.segmented)
                 }
                 .padding(16).dnCard()
@@ -150,13 +153,20 @@ struct ReserveView: View {
                 Text(store.firebaseConfigured ? (store.isSignedIn ? "Signed in: reservation + table locks write live to Firestore for Admin." : "Sign in from Profile first so the reservation reaches Admin.") : "Firebase setup pending. Trial booking only.")
                     .font(.caption).foregroundStyle(DN.muted)
 
-                GoldButton(title: "Reserve Table", system: "calendar.badge.checkmark") {
-                    Task {
-                        confirmed = await store.reserveTable(
-                            date: date, guests: guests, durationHours: duration, payment: payment,
-                            tables: store.branchTables.filter { store.selectedTables.contains($0.number) },
-                            specialRequests: specialRequests)
+                if !payNote.isEmpty {
+                    Text(payNote).font(.caption.bold()).foregroundStyle(.red)
+                }
+                if pendingPaid != nil {
+                    Button("Retry sending paid reservation (do not pay again)") {
+                        Task { await sendPaidReservation() }
                     }
+                    .font(.subheadline.bold()).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity).padding(.vertical, 13)
+                    .background(DN.green, in: Capsule())
+                }
+                GoldButton(title: checkout.busy ? "Opening Stripe..." : "Reserve Table",
+                           system: "calendar.badge.checkmark") {
+                    Task { await reserveOrPay() }
                 }
             }
             .padding(14).padding(.bottom, 24)
@@ -166,6 +176,7 @@ struct ReserveView: View {
         .scrollBounceBehavior(.always)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DN.cream)
+        .stripeSheet(checkout)
         .sheet(isPresented: $showQR) {
             QRScannerView().environmentObject(store)
                 .presentationDetents([.large]).presentationDragIndicator(.visible)
@@ -174,6 +185,72 @@ struct ReserveView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text("\(guests) guests at \(store.branch.name), \(date.formatted(date: .abbreviated, time: .shortened)), \(payment).")
+        }
+    }
+}
+
+extension ReserveView {
+    private func reserveOrPay() async {
+        payNote = ""
+        let chosen = store.branchTables.filter { store.selectedTables.contains($0.number) }
+        if payment != "Pay Now" {
+            confirmed = await store.reserveTable(
+                date: date, guests: guests, durationHours: duration, payment: payment,
+                tables: chosen, specialRequests: specialRequests)
+            return
+        }
+        guard store.isSignedIn else {
+            payNote = "Sign in from Profile first so the paid reservation reaches Admin."
+            return
+        }
+        guard !store.cart.isEmpty else {
+            payNote = "Add pre-order items first, or choose Pay at Counter."
+            return
+        }
+        let cents = Int((store.total * 100).rounded())
+        if cents == 0 {
+            confirmed = await store.reserveTable(
+                date: date, guests: guests, durationHours: duration, payment: payment,
+                tables: chosen, specialRequests: specialRequests)
+            return
+        }
+        guard cents >= 50 else {
+            payNote = "Stripe minimum is A$0.50. Use Pay at Counter for this total."
+            return
+        }
+        let reservationId = FirestoreDocId.make()
+        checkout.onMessage = { payNote = $0 }
+        checkout.onCompleted = { data in
+            Task {
+                do {
+                    try await StripeService.shared.verifyPaid(data)
+                    pendingPaid = (reservationId: reservationId,
+                                   intentId: data.paymentIntentId)
+                    await sendPaidReservation()
+                } catch {
+                    payNote = error.localizedDescription
+                }
+            }
+        }
+        await checkout.pay(amountCents: cents, reservationId: reservationId,
+                           branchId: store.branch.id,
+                           email: store.signedInEmail ?? "",
+                           name: store.customerName.isEmpty ? store.signedInName : store.customerName)
+    }
+
+    private func sendPaidReservation() async {
+        guard let pendingPaid else { return }
+        let ok = await store.reserveTable(
+            date: date, guests: guests, durationHours: duration, payment: "Pay Now",
+            tables: store.branchTables.filter { store.selectedTables.contains($0.number) },
+            specialRequests: specialRequests,
+            stripePaymentIntentId: pendingPaid.intentId,
+            reservationId: pendingPaid.reservationId)
+        if ok {
+            self.pendingPaid = nil
+            confirmed = true
+        } else {
+            payNote = "Payment verified, but sending the reservation failed. Tap Retry - do not pay again."
         }
     }
 }

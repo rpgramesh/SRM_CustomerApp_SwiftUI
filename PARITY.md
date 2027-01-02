@@ -75,3 +75,10 @@ Facebook Meta gate, FCM/APNs, special_deals rules publish, TestFlight.
 
 Build 11: MainActor compile fix (copyToPasteboard @MainActor),
 marker "Compile-fix build 11", v1.0.10 (11). Compile pending Xcode.
+
+## Stripe build 12 update
+Stripe card + saved cards: implemented (PaymentSheet, server-verified
+before paid write, test mode only). Gift-card buy: implemented the
+same way, card created only after server verification. Reserve
+Pay Now: same verified flow. Compile + live test payment pending
+Ramesh Xcode run.

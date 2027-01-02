@@ -167,3 +167,22 @@ store mutations: they sit in SwiftUI View/button actions or
 @MainActor classes (AppStore/FirebaseService/VoiceAssistant), and
 Firebase/voice callbacks hop to @MainActor. Marker
 "Compile-fix build 11", v1.0.10 (11).
+
+## Stripe build 12 (real Stripe, test mode)
+- Stripe iOS SDK (StripePaymentSheet via stripe-ios-spm) against the
+  existing delhinights-payments server, Delhi tenant, TEST mode only.
+  Publishable key comes from GET /delhi/config and is rejected unless
+  pk_test_. No secret or live key in the app or repo.
+- Checkout card, Reserve Pay Now and Buy Gift Card open the real
+  Stripe PaymentSheet. Signed-in customers get customer + ephemeral
+  key, so saved cards show in the sheet and a new card can be saved.
+  More > Payment Details lists saved cards, add (SetupIntent),
+  set default and delete via the server.
+- After PaymentSheet completes, the app asks the server
+  GET /delhi/payment-intent/:id and only writes the order /
+  reservation / gift card as paid when the server confirms succeeded,
+  exact amount, AUD and reference. Cancel/fail keeps the cart.
+  If the Firestore write fails after verified payment, a retry
+  button resends without paying again.
+- Test card: 4000 0003 6000 0006 (AU), any future expiry and CVC.
+  Decline test: 4000 0000 0000 0002.

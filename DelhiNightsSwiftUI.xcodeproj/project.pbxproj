@@ -25,6 +25,9 @@
 		FB00000000000000000000B4 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = FB00000000000000000000P2 /* FirebaseFirestore */; };
 		FB00000000000000000000B5 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = FB00000000000000000000P3 /* FirebaseCore */; };
 		FB00000000000000000000B6 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = FB00000000000000000000P4 /* GoogleSignIn */; };
+		C100000000000000000000B1 /* StripeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C100000000000000000000F1 /* StripeService.swift */; };
+		C100000000000000000000B2 /* StripeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C100000000000000000000F2 /* StripeViews.swift */; };
+		C100000000000000000000B3 /* StripePaymentSheet in Frameworks */ = {isa = PBXBuildFile; productRef = C100000000000000000000P1 /* StripePaymentSheet */; };
 /* End PBXBuildFile section */
 /* Begin PBXFileReference section */
 		D2A57DC1D883FD21FB995169 /* DelhiNightsSwiftUI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DelhiNightsSwiftUI.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -45,6 +48,8 @@
 		FB00000000000000000000F1 /* FirebaseService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Services/FirebaseService.swift"; sourceTree = "<group>"; };
 		FB00000000000000000000F2 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		FB00000000000000000000F3 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
+		C100000000000000000000F1 /* StripeService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Services/StripeService.swift"; sourceTree = "<group>"; };
+		C100000000000000000000F2 /* StripeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/StripeViews.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -56,6 +61,7 @@
 				FB00000000000000000000B4 /* FirebaseFirestore in Frameworks */,
 				FB00000000000000000000B5 /* FirebaseCore in Frameworks */,
 				FB00000000000000000000B6 /* GoogleSignIn in Frameworks */,
+				C100000000000000000000B3 /* StripePaymentSheet in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -86,6 +92,8 @@
 				A1B2C3D4E5F60718293A4B5D /* ProfilePagesViews.swift */,
 				QR00000000000000000000F1 /* QRScannerView.swift */,
 				FB00000000000000000000F1 /* FirebaseService.swift */,
+				C100000000000000000000F1 /* StripeService.swift */,
+				C100000000000000000000F2 /* StripeViews.swift */,
 				FB00000000000000000000F2 /* GoogleService-Info.plist */,
 				FB00000000000000000000F3 /* Info.plist */,
 				AA11BB22CC33DD44EE55FF77 /* Assets.xcassets */,
@@ -121,6 +129,7 @@
 				FB00000000000000000000P2 /* FirebaseFirestore */,
 				FB00000000000000000000P3 /* FirebaseCore */,
 				FB00000000000000000000P4 /* GoogleSignIn */,
+				C100000000000000000000P1 /* StripePaymentSheet */,
 			);
 			productName = DelhiNightsSwiftUI;
 			productReference = D2A57DC1D883FD21FB995169 /* DelhiNightsSwiftUI.app */;
@@ -147,6 +156,7 @@
 			packageReferences = (
 				FB00000000000000000000R1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				FB00000000000000000000R2 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+				C100000000000000000000R1 /* XCRemoteSwiftPackageReference "stripe-ios-spm" */,
 			);
 			productRefGroup = A8CBE22D73EBCC4E5F27B59C /* Products */;
 			projectDirPath = "";
@@ -175,6 +185,8 @@
 				A1B2C3D4E5F60718293A4B5C /* ProfilePagesViews.swift in Sources */,
 				QR00000000000000000000B1 /* QRScannerView.swift in Sources */,
 				FB00000000000000000000B1 /* FirebaseService.swift in Sources */,
+				C100000000000000000000B1 /* StripeService.swift in Sources */,
+				C100000000000000000000B2 /* StripeViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -207,6 +219,14 @@
 				minimumVersion = 8.0.0;
 			};
 		};
+		C100000000000000000000R1 /* XCRemoteSwiftPackageReference "stripe-ios-spm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/stripe/stripe-ios-spm.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 23.0.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -230,6 +250,11 @@
 			package = FB00000000000000000000R2 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
 			productName = GoogleSignIn;
 		};
+		C100000000000000000000P1 /* StripePaymentSheet */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C100000000000000000000R1 /* XCRemoteSwiftPackageReference "stripe-ios-spm" */;
+			productName = StripePaymentSheet;
+		};
 /* End XCSwiftPackageProductDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -240,11 +265,11 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DelhiNightsSwiftUI/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0.10;
+				MARKETING_VERSION = 1.0.11;
 				PRODUCT_BUNDLE_IDENTIFIER = com.delhinights.restaurantapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -264,11 +289,11 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DelhiNightsSwiftUI/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0.10;
+				MARKETING_VERSION = 1.0.11;
 				PRODUCT_BUNDLE_IDENTIFIER = com.delhinights.restaurantapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

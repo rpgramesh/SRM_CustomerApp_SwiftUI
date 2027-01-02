@@ -246,6 +246,12 @@ struct PaymentView: View {
     @State private var method = "card"
     @State private var placed: Order? = nil
     @State private var pickup = Date().addingTimeInterval(30 * 60)
+    @StateObject private var checkout = StripeCheckout()
+    @State private var savedCards: [SavedCardRecord] = []
+    @State private var payNote = ""
+    /// Paid + verified, but the Firestore order write failed: retry
+    /// sending the order without paying again.
+    @State private var pendingPaid: (orderId: String, intentId: String)? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -321,10 +327,35 @@ struct PaymentView: View {
                         Spacer()
                         Text("STRIPE").font(.caption.bold()).foregroundStyle(DN.muted)
                     }
-                    methodRow(id: "card", label: "Card (Stripe test - no live money)", system: "creditcard.fill")
+                    methodRow(id: "card", label: "Card / saved card (Stripe test)", system: "creditcard.fill")
                     methodRow(id: "counter", label: "Pay at Counter", system: "banknote.fill")
-                    Text(store.firebaseConfigured ? (store.isSignedIn ? "Signed in: order writes live to Firestore orders for Admin. Stripe native is pending, card is test only - no live money." : "Sign in from Profile first so the order reaches Admin.") : "Firebase setup pending (real GoogleService-Info.plist). Trial order only. Stripe native pending - no live money.")
+                    if method == "card" && !savedCards.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Saved cards").font(.caption.bold()).foregroundStyle(DN.green)
+                            ForEach(savedCards) { card in
+                                Label(card.label, systemImage: "creditcard.fill")
+                                    .font(.caption).foregroundStyle(DN.ink)
+                            }
+                            Text("Choose a saved card, or save a new card, inside the Stripe sheet.")
+                                .font(.caption2).foregroundStyle(DN.muted)
+                        }
+                        .padding(13).frame(maxWidth: .infinity, alignment: .leading).dnCard()
+                    }
+                    Text(store.isSignedIn
+                         ? "Real Stripe test payment via the Delhi Nights payment server. The server verifies the payment before the order is sent to Admin as paid. Test card 4000 0003 6000 0006 (AU), any future expiry/CVC. No live money."
+                         : "Sign in from Profile first so the order reaches Admin.")
                         .font(.caption2).foregroundStyle(DN.muted)
+                    if !payNote.isEmpty {
+                        Text(payNote).font(.caption.bold()).foregroundStyle(.red)
+                    }
+                    if pendingPaid != nil {
+                        Button("Retry sending paid order (do not pay again)") {
+                            Task { await sendPaidOrder() }
+                        }
+                        .font(.subheadline.bold()).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity).padding(.vertical, 13)
+                        .background(DN.green, in: Capsule())
+                    }
                 }
                 .padding(15).padding(.bottom, 24)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -335,14 +366,12 @@ struct PaymentView: View {
             .background(Color(red: 0.99, green: 0.96, blue: 0.93))
 
             Button {
-                Task {
-                    placed = await store.placePickupOrder(
-                        pickupTime: pickup,
-                        paymentMethod: method == "card" ? "Card (test)" : "Pay at Counter")
-                }
+                Task { await payOrPlace() }
             } label: {
                 HStack {
-                    Label(method == "card" ? "Pay now (test)" : "Place pickup order", systemImage: "lock.fill").fontWeight(.bold)
+                    Label(checkout.busy ? "Opening Stripe..."
+                          : (method == "card" ? "Pay with Stripe (test)" : "Place pickup order"),
+                          systemImage: "lock.fill").fontWeight(.bold)
                     Spacer()
                     Text(aud(store.total)).fontWeight(.black)
                 }
@@ -350,15 +379,80 @@ struct PaymentView: View {
                 .padding(.horizontal, 20).padding(.vertical, 17)
                 .background(DN.brown, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
             }
-            .disabled(store.cart.isEmpty)
+            .disabled(store.cart.isEmpty || checkout.busy || pendingPaid != nil)
             .padding(14)
             .background(.white)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .stripeSheet(checkout)
+        .task {
+            if store.isSignedIn {
+                savedCards = (try? await StripeService.shared.savedCards()) ?? []
+            }
+        }
         .sheet(item: $placed) { order in
             PaymentSuccessView(order: order).environmentObject(store)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
+        }
+    }
+
+    private func payOrPlace() async {
+        payNote = ""
+        if method != "card" {
+            placed = await store.placePickupOrder(pickupTime: pickup,
+                                                  paymentMethod: "Pay at Counter")
+            return
+        }
+        guard store.isSignedIn else {
+            payNote = "Sign in from Profile first so the paid order reaches Admin."
+            return
+        }
+        let cents = Int((store.total * 100).rounded())
+        if cents == 0 {
+            // Fully covered by rewards / gift card: no Stripe charge.
+            placed = await store.placePickupOrder(pickupTime: pickup,
+                                                  paymentMethod: "Rewards / Gift card")
+            return
+        }
+        guard cents >= 50 else {
+            payNote = "Stripe minimum is A$0.50. Use Pay at Counter for this total."
+            return
+        }
+        let orderId = FirestoreDocId.make()
+        checkout.onMessage = { payNote = $0 }
+        checkout.onCompleted = { data in
+            Task { await verifyAndSend(data, orderId: orderId) }
+        }
+        await checkout.pay(amountCents: cents, orderId: orderId,
+                           branchId: store.branch.id,
+                           email: store.signedInEmail ?? "",
+                           name: store.customerName.isEmpty ? store.signedInName : store.customerName)
+    }
+
+    private func verifyAndSend(_ data: StripeSheetData, orderId: String) async {
+        do {
+            try await StripeService.shared.verifyPaid(data, expectOrderId: orderId)
+        } catch {
+            payNote = error.localizedDescription
+            return
+        }
+        pendingPaid = (orderId: orderId, intentId: data.paymentIntentId)
+        await sendPaidOrder()
+    }
+
+    private func sendPaidOrder() async {
+        guard let pendingPaid else { return }
+        let order = await store.placePickupOrder(
+            pickupTime: pickup,
+            paymentMethod: "Card (Stripe test)",
+            stripePaymentIntentId: pendingPaid.intentId,
+            orderId: pendingPaid.orderId)
+        if let order {
+            self.pendingPaid = nil
+            placed = order
+        } else {
+            payNote = "Payment verified, but sending the order failed. Tap Retry sending paid order - do not pay again."
         }
     }
 
@@ -471,11 +565,11 @@ struct PaymentSuccessView: View {
                     .scaleEffect(pop ? 1 : 0.5)
                     .animation(.spring(response: 0.55, dampingFraction: 0.55), value: pop)
                     .padding(.top, 34)
-                Text(order.paymentMethod == "Pay at Counter" ? "Order Placed!" : "Payment Successful (test)!")
+                Text(order.paymentMethod == "Pay at Counter" ? "Order Placed!" : "Payment Successful!")
                     .font(.title2.bold()).foregroundStyle(.green)
                 Text(order.paymentMethod == "Pay at Counter"
                      ? "Pay at the counter when you pick up."
-                     : "Test card only - no live money was charged.")
+                     : "Stripe test payment verified on the server - no live money was charged.")
                     .foregroundStyle(DN.muted)
                 Text("\(order.id) · \(aud(order.total)) · \(order.paymentMethod)\nPickup \(order.pickupTime.formatted(date: .abbreviated, time: .shortened))")
                     .font(.caption).foregroundStyle(DN.muted).multilineTextAlignment(.center)

@@ -5,7 +5,8 @@ import UIKit
 /// hub grids, Rewards Wallet, Promo Codes, Refer a Friend, Gift Cards,
 /// Order History (+ reservations), Track Order, Notifications, Settings.
 /// Live Firestore where the Flutter collections exist; honest gates for
-/// Stripe-native gift-card buying and Facebook/Apple sign-in.
+/// Stripe test gift-card buying is live via the payment server;
+/// Facebook/Apple sign-in remain honest gates.
 
 struct ProfileHubGrid: View {
     @EnvironmentObject var store: AppStore
@@ -438,6 +439,9 @@ struct GiftCardsPage: View {
     @State private var tab = 0
     @State private var codeText = ""
     @State private var buyAmount = 50.0
+    @StateObject private var checkout = StripeCheckout()
+    @State private var buyNote = ""
+    @State private var pendingGift: (code: String, amount: Double, intentId: String)? = nil
     var body: some View {
         PageScroll {
             Picker("Gift cards", selection: $tab) {
@@ -506,7 +510,7 @@ struct GiftCardsPage: View {
             } else {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Buy a gift card").font(.title3.bold()).foregroundStyle(DN.ink)
-                    Text("Choose amount. Payment is Stripe test mode until the server verifies the payment and creates the card, same as Flutter - no live money yet.")
+                    Text("Choose amount. Real Stripe test payment: the server verifies the payment first, then the gift card is created. Test card 4000 0003 6000 0006, no live money.")
                         .font(.caption).foregroundStyle(DN.muted)
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                         ForEach([25.0, 50.0, 75.0, 100.0], id: \.self) { amount in
@@ -518,8 +522,20 @@ struct GiftCardsPage: View {
                                 .overlay(Capsule().stroke(DN.border))
                         }
                     }
-                    GoldButton(title: "Buy \(aud(buyAmount)) gift card", system: "gift.fill") {
-                        store.lastMessage = "Gift card buying is setup-pending in SwiftUI: it needs the Stripe native test payment + server verification before a card is created. No card was created and no money was taken."
+                    if !buyNote.isEmpty {
+                        Text(buyNote).font(.caption.bold()).foregroundStyle(.red)
+                    }
+                    if pendingGift != nil {
+                        Button("Retry saving paid gift card (do not pay again)") {
+                            Task { await savePendingGift() }
+                        }
+                        .font(.subheadline.bold()).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity).padding(.vertical, 13)
+                        .background(DN.green, in: Capsule())
+                    }
+                    GoldButton(title: checkout.busy ? "Opening Stripe..." : "Buy \(aud(buyAmount)) gift card (Stripe test)",
+                               system: "gift.fill") {
+                        Task { await buyGift() }
                     }
                     Text("Already have a code? Use My Gift Cards > Add gift card code.")
                         .font(.caption).foregroundStyle(DN.muted)
@@ -527,8 +543,48 @@ struct GiftCardsPage: View {
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading).dnCard()
             }
         }
+        .stripeSheet(checkout)
         .navigationTitle("Gift Cards")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+extension GiftCardsPage {
+    private func buyGift() async {
+        buyNote = ""
+        let cents = Int((buyAmount * 100).rounded())
+        let code = "DN" + String(FirestoreDocId.make().prefix(8)).uppercased()
+        let amount = buyAmount
+        checkout.onMessage = { buyNote = $0 }
+        checkout.onCompleted = { data in
+            Task {
+                do {
+                    try await StripeService.shared.verifyPaid(data)
+                    pendingGift = (code: code, amount: amount,
+                                   intentId: data.paymentIntentId)
+                    await savePendingGift()
+                } catch {
+                    buyNote = error.localizedDescription
+                }
+            }
+        }
+        await checkout.pay(amountCents: cents, giftCardCode: code,
+                           branchId: store.branch.id,
+                           email: store.signedInEmail ?? "",
+                           name: store.customerName.isEmpty ? store.signedInName : store.customerName)
+    }
+
+    private func savePendingGift() async {
+        guard let pendingGift else { return }
+        let ok = await store.buyGiftCard(amount: pendingGift.amount,
+                                         code: pendingGift.code,
+                                         stripePaymentIntentId: pendingGift.intentId)
+        if ok {
+            self.pendingGift = nil
+            tab = 0
+        } else {
+            buyNote = "Payment verified, but saving the gift card failed. Tap Retry saving - do not pay again."
+        }
     }
 }
 

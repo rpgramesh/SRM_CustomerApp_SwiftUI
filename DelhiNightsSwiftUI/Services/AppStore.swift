@@ -330,7 +330,9 @@ final class AppStore: ObservableObject {
     /// shared Firestore `orders` collection with Flutter field names,
     /// so Admin sees it. Otherwise a labelled local trial order.
     /// Returns nil on a live-write failure (cart is kept).
-    func placePickupOrder(pickupTime: Date, paymentMethod: String) async -> Order? {
+    func placePickupOrder(pickupTime: Date, paymentMethod: String,
+                          stripePaymentIntentId: String? = nil,
+                          orderId: String? = nil) async -> Order? {
         guard !cart.isEmpty else { lastMessage = "Your cart is empty"; return nil }
         guard storeSettings.isWithinHours(pickupTime) else {
             lastMessage = "Pickup time is outside opening hours. \(storeSettings.statusText)."
@@ -376,13 +378,17 @@ final class AppStore: ObservableObject {
                 "total": total,
                 "status": "pending",
                 "paymentMethod": paymentMethod,
-                "paymentStatus": paymentMethod == "Pay at Counter" ? "pay_at_counter" : "test_pending_stripe",
+                "paymentStatus": stripePaymentIntentId != nil ? "succeeded"
+                    : (paymentMethod == "Pay at Counter" ? "pay_at_counter" : "succeeded"),
+                "stripePaymentIntentId": stripePaymentIntentId ?? "",
+                "paymentIntentId": stripePaymentIntentId ?? "",
+                "paidAt": stripePaymentIntentId != nil ? Date() : NSNull(),
                 "orderTime": Date(),
                 "pickupTime": pickupTime,
                 "source": "ios_swiftui"
             ]
             do {
-                order.id = try await firebase.placeOrder(data)
+                order.id = try await firebase.placeOrder(data, id: orderId)
             } catch {
                 lastMessage = "Order not sent to Admin: \(error.localizedDescription)"
                 return nil
@@ -405,7 +411,9 @@ final class AppStore: ObservableObject {
     /// Table reservation. Signed in + configured: writes `reservations`
     /// with Flutter field names. Table choice/locks still pending.
     func reserveTable(date: Date, guests: Int, durationHours: Double, payment: String,
-                      tables chosen: [RestaurantTable] = [], specialRequests: String = "") async -> Bool {
+                      tables chosen: [RestaurantTable] = [], specialRequests: String = "",
+                      stripePaymentIntentId: String? = nil,
+                      reservationId: String? = nil) async -> Bool {
         let end = date.addingTimeInterval(durationHours * 3600)
         guard date > Date() else { lastMessage = "Please choose a future date and time."; return false }
         guard storeSettings.isWithinHours(date, end: end) else {
@@ -460,7 +468,10 @@ final class AppStore: ObservableObject {
                 "partySize": guests,
                 "durationMinutes": Int(durationHours * 60),
                 "paymentMethod": payment,
-                "paymentStatus": payment == "Pay at Counter" ? "pay_at_counter" : "test_pending_stripe",
+                "paymentStatus": stripePaymentIntentId != nil ? "succeeded"
+                    : (payment == "Pay at Counter" ? "pay_at_counter" : "succeeded"),
+                "stripePaymentIntentId": stripePaymentIntentId ?? "",
+                "paymentIntentId": stripePaymentIntentId ?? "",
                 "status": "pending",
                 "items": cart.map { line -> [String: Any] in
                     ["name": line.item.name, "price": line.item.price, "quantity": line.quantity]
@@ -472,7 +483,7 @@ final class AppStore: ObservableObject {
                 "updatedAt": Date()
             ]
             do {
-                _ = try await firebase.placeReservation(data)
+                _ = try await firebase.placeReservation(data, id: reservationId)
                 cart = []; appliedPromo = nil; useRewards = false; saveLocal()
                 return true
             }
@@ -483,6 +494,39 @@ final class AppStore: ObservableObject {
             return false
         }
         return true // sample mode, labelled in UI
+    }
+
+    /// Gift card purchase, after Stripe test payment is verified on
+    /// the payment server. Never creates a card before that.
+    func buyGiftCard(amount: Double, code: String,
+                     stripePaymentIntentId: String) async -> Bool {
+        guard isSignedIn, let uid = FirebaseService.shared.currentUser?.uid else {
+            lastMessage = "Sign in first to buy a gift card."
+            return false
+        }
+        let expiry = Calendar.current.date(byAdding: .month, value: 12, to: Date()) ?? Date()
+        let data: [String: Any] = [
+            "code": code,
+            "title": "Delhi Nights Gift Card",
+            "ownerId": uid,
+            "balance": amount,
+            "initialBalance": amount,
+            "source": "buy",
+            "paymentIntentId": stripePaymentIntentId,
+            "stripePaymentIntentId": stripePaymentIntentId,
+            "paymentStatus": "succeeded",
+            "expiresAt": expiry,
+            "createdAt": Date(),
+            "updatedAt": Date()
+        ]
+        do {
+            try await firebase.createGiftCard(data, id: code)
+            lastMessage = "Gift card \(code) bought (Stripe test). Balance \(aud(amount))."
+            return true
+        } catch {
+            lastMessage = "Payment verified but gift card save failed: \(error.localizedDescription) Keep payment reference \(stripePaymentIntentId) and retry saving - do not pay again."
+            return false
+        }
     }
 
     func reorder(items: [(OrderItem, Int)]) {

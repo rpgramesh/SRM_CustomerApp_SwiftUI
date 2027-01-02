@@ -614,19 +614,43 @@ final class FirebaseService {
                      promoCode: data["promoCode"] as? String ?? "")
     }
 
-    func placeOrder(_ data: [String: Any]) async throws -> String {
+    /// Firebase ID token for the payment server (saved cards, sheet).
+    func idToken() async -> String? {
+        guard configured, let user = currentUser else { return nil }
+        return try? await user.getIDToken()
+    }
+    /// Order write. When an id is given (Stripe flow) it is the exact
+    /// orderId already sent to the payment server as metadata, so the
+    /// verified PaymentIntent and the Admin order share one reference.
+    func placeOrder(_ data: [String: Any], id: String? = nil) async throws -> String {
         guard configured, currentUser != nil else {
             throw NSError(domain: "DN", code: 5, userInfo: [NSLocalizedDescriptionKey: "Sign in first so the order reaches Admin."])
+        }
+        if let id {
+            try await Firestore.firestore().collection("orders").document(id).setData(data)
+            return id
         }
         let ref = try await Firestore.firestore().collection("orders").addDocument(data: data)
         return ref.documentID
     }
-    func placeReservation(_ data: [String: Any]) async throws -> String {
+    func placeReservation(_ data: [String: Any], id: String? = nil) async throws -> String {
         guard configured, currentUser != nil else {
             throw NSError(domain: "DN", code: 6, userInfo: [NSLocalizedDescriptionKey: "Sign in first so the reservation reaches Admin."])
         }
+        if let id {
+            try await Firestore.firestore().collection("reservations").document(id).setData(data)
+            return id
+        }
         let ref = try await Firestore.firestore().collection("reservations").addDocument(data: data)
         return ref.documentID
+    }
+    /// Gift card created only after server-verified Stripe payment.
+    /// Fields match the gift_cards rules shape (source buy + PI id).
+    func createGiftCard(_ data: [String: Any], id: String) async throws {
+        guard configured, currentUser != nil else {
+            throw NSError(domain: "DN", code: 20, userInfo: [NSLocalizedDescriptionKey: "Sign in first to buy a gift card."])
+        }
+        try await Firestore.firestore().collection("gift_cards").document(id).setData(data)
     }
 
     // MARK: Profile + rewards (users + user_loyalty_data, same as Flutter)
