@@ -39,7 +39,7 @@ final class StripeService {
 
     private var base: String { FirebaseConfig.paymentServerBase }
 
-    private func fail(_ message: String) -> NSError {
+    nonisolated private func fail(_ message: String) -> NSError {
         NSError(domain: "DNStripe", code: 1,
                 userInfo: [NSLocalizedDescriptionKey: message])
     }

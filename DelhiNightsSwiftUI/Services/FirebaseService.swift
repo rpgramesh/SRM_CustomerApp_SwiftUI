@@ -35,24 +35,24 @@ final class FirebaseService {
     private var ordersByUserListener: ListenerRegistration?
     private var ordersByCustomer: [Order] = []
     private var ordersByUser: [Order] = []
-    var onUser: ((User?) -> Void)?
-    var onMenu: (([MenuItem]) -> Void)?
-    var onOrders: (([Order]) -> Void)?
-    var onProfile: ((_ name: String, _ mobile: String, _ points: Int?, _ favourites: [String]) -> Void)?
-    var onError: ((String) -> Void)?
-    var onStore: ((StoreSettings) -> Void)?
-    var onTables: (([RestaurantTable]) -> Void)?
-    var onPromos: (([Promo]) -> Void)?
-    var onDeals: (([SpecialDeal]) -> Void)?
-    var onGiftBalance: ((Double) -> Void)?
-    var onLockedTables: ((Set<String>) -> Void)?
-    var onNotifications: (([AppNotification]) -> Void)?
-    var onLoyaltyHistory: (([LoyaltyEntry]) -> Void)?
-    var onGiftCards: (([GiftCardRecord]) -> Void)?
-    var onReferrals: (([ReferralRecord]) -> Void)?
-    var onReservations: (([ReservationRecord]) -> Void)?
-    var onPromoUsage: (([PromoUsage]) -> Void)?
-    var onSettings: (([String: Bool]) -> Void)?
+    var onUser: (@MainActor (User?) -> Void)?
+    var onMenu: (@MainActor ([MenuItem]) -> Void)?
+    var onOrders: (@MainActor ([Order]) -> Void)?
+    var onProfile: (@MainActor (_ name: String, _ mobile: String, _ points: Int?, _ favourites: [String]) -> Void)?
+    var onError: (@MainActor (String) -> Void)?
+    var onStore: (@MainActor (StoreSettings) -> Void)?
+    var onTables: (@MainActor ([RestaurantTable]) -> Void)?
+    var onPromos: (@MainActor ([Promo]) -> Void)?
+    var onDeals: (@MainActor ([SpecialDeal]) -> Void)?
+    var onGiftBalance: (@MainActor (Double) -> Void)?
+    var onLockedTables: (@MainActor (Set<String>) -> Void)?
+    var onNotifications: (@MainActor ([AppNotification]) -> Void)?
+    var onLoyaltyHistory: (@MainActor ([LoyaltyEntry]) -> Void)?
+    var onGiftCards: (@MainActor ([GiftCardRecord]) -> Void)?
+    var onReferrals: (@MainActor ([ReferralRecord]) -> Void)?
+    var onReservations: (@MainActor ([ReservationRecord]) -> Void)?
+    var onPromoUsage: (@MainActor ([PromoUsage]) -> Void)?
+    var onSettings: (@MainActor ([String: Bool]) -> Void)?
 
     private init() {}
 
@@ -324,7 +324,7 @@ final class FirebaseService {
         }
         try await Auth.auth().sendPasswordReset(withEmail: email)
     }
-    static func memberId(uid: String) -> String {
+    nonisolated static func memberId(uid: String) -> String {
         "DN" + String(uid.prefix(8)).uppercased()
     }
     /// Publish referral lookup (referral_codes/{code}), same as Flutter.

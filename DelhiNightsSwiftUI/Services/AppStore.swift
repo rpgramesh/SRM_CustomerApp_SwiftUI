@@ -5,9 +5,9 @@ import SwiftUI
 /// Pickup only. Delivery stays disabled, same as Flutter since 17 Dec 2026,
 /// so pickup totals NEVER add a delivery fee or extra tax:
 /// total = subtotal - promo - rewards - gift card. GST is included in prices.
-@MainActor
 enum CartMode { case pickup, reserve }
 
+@MainActor
 final class AppStore: ObservableObject {
     // Navigation (Flutter bottom bar: Menu / Offers / Home / Voice / Reorder / More)
     @Published var tab: Int = 2            // start on Home like Flutter
