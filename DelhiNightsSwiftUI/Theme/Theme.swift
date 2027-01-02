@@ -10,7 +10,7 @@ enum DN {
     static let muted = Color(red: 0.42, green: 0.45, blue: 0.43)
     static let cardRadius: CGFloat = 20
     // Visible build marker: proves the parity build is the one running.
-    static let buildMarker = "Cream-root build 22"
+    static let buildMarker = "White-pill-nav build 23"
 }
 
 func aud(_ value: Double) -> String {
@@ -230,10 +230,11 @@ struct DNHeader: View {
     }
 }
 
-/// Cream bottom bar (build 22): no white pill background, border or
-/// shadow - icons and labels sit directly on the cream page. Selected tab
+/// White floating-pill bottom bar (build 23, restored): white pill rounded
+/// on all four corners with gold border and soft shadow. Selected tab
 /// raised as a larger rounded square (four curved corners, never a circle)
-/// with a gold ring, unselected tabs as colourful rounded icon tiles.
+/// with a white ring overlapping the pill top, unselected tabs as
+/// colourful rounded icon tiles.
 /// Home always shows the exact DN logo on dark green.
 /// Slots unchanged:
 /// Menu / Offers / Home (DN logo) / Voice (gold mic) / Reorder / More.
@@ -270,10 +271,16 @@ struct DNBottomBar: View {
                 item(slot)
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 10)
+        .padding(.top, 12)
+        .padding(.bottom, 10)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous)
+            .stroke(DN.border, lineWidth: 1))
+        .shadow(color: DN.green.opacity(0.14), radius: 14, y: 6)
+        .padding(.horizontal, 12)
         .padding(.top, 26)
         .padding(.bottom, 10)
-        .background(DN.cream)
     }
 
     private func badge(for index: Int) -> Int {
@@ -293,7 +300,7 @@ struct DNBottomBar: View {
                 ZStack(alignment: .topTrailing) {
                     if selected {
                         // Raised rounded square (four curved corners, not a
-                        // circle) with gold ring on the transparent bar.
+                        // circle) with white ring overlapping the pill top.
                         // Home: exact DN logo on dark green, same as the
                         // reference. Others keep their colourful tile colour.
                         ZStack {
@@ -304,7 +311,7 @@ struct DNBottomBar: View {
                         }
                         .frame(width: 54, height: 54)
                         .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous)
-                            .stroke(DN.gold, lineWidth: 2.5))
+                            .stroke(Color.white, lineWidth: 2.5))
                         .shadow(color: slot.colors.last!.opacity(0.40), radius: 9, y: 5)
                         .offset(y: -24)
                     } else {
@@ -323,7 +330,7 @@ struct DNBottomBar: View {
                             .font(.system(size: 10, weight: .black)).foregroundStyle(.white)
                             .padding(.horizontal, 5).padding(.vertical, 1)
                             .background(.red, in: Capsule())
-                            .overlay(Capsule().stroke(DN.cream, lineWidth: 1.5))
+                            .overlay(Capsule().stroke(Color.white, lineWidth: 1.5))
                             .offset(x: 8, y: selected ? -30 : -7)
                     }
                 }
