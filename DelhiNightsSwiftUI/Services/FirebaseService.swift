@@ -5,6 +5,7 @@ import FirebaseCore
 import FirebaseAuth
 import FirebaseFirestore
 import GoogleSignIn
+import AuthenticationServices
 
 /// Firebase integration for the SAME project as Flutter: delhinightsapps.
 /// Live only when a real GoogleService-Info.plist for this bundle id
@@ -20,11 +21,25 @@ final class FirebaseService {
     private var authHandle: AuthStateDidChangeListenerHandle?
     private var menuListener: ListenerRegistration?
     private var ordersListener: ListenerRegistration?
+    private var storeListener: ListenerRegistration?
+    private var tablesListener: ListenerRegistration?
+    private var promosListener: ListenerRegistration?
+    private var dealsListener: ListenerRegistration?
+    private var giftListener: ListenerRegistration?
+    private var locksListener: ListenerRegistration?
+    private var notificationsListener: ListenerRegistration?
     var onUser: ((User?) -> Void)?
     var onMenu: (([MenuItem]) -> Void)?
     var onOrders: (([Order]) -> Void)?
-    var onProfile: ((_ name: String, _ mobile: String, _ points: Int?) -> Void)?
+    var onProfile: ((_ name: String, _ mobile: String, _ points: Int?, _ favourites: [String]) -> Void)?
     var onError: ((String) -> Void)?
+    var onStore: ((StoreSettings) -> Void)?
+    var onTables: (([RestaurantTable]) -> Void)?
+    var onPromos: (([Promo]) -> Void)?
+    var onDeals: (([SpecialDeal]) -> Void)?
+    var onGiftBalance: ((Double) -> Void)?
+    var onLockedTables: ((Set<String>) -> Void)?
+    var onNotifications: (([String]) -> Void)?
 
     private init() {}
 
@@ -54,10 +69,184 @@ final class FirebaseService {
             Task { @MainActor in
                 self?.onUser?(user)
                 self?.watchOrders(uid: user?.uid)
+                self?.watchGiftCards(uid: user?.uid)
+                self?.watchNotifications(uid: user?.uid)
                 if let user { await self?.loadProfile(uid: user.uid) }
             }
         }
         watchMenu()
+        watchStore(); watchTables(); watchPromos(); watchDeals(); watchLocks()
+    }
+
+    // MARK: Live store / tables / promos / deals (same collections as Flutter)
+    private func watchStore() {
+        storeListener?.remove()
+        storeListener = Firestore.firestore().collection("storeSettings").document("main")
+            .addSnapshotListener { [weak self] snap, _ in
+                guard let d = snap?.data() else { return }
+                var st = StoreSettings()
+                st.loaded = true
+                st.isOpen = (d["isOpen"] as? Bool) ?? true
+                st.holidayClosed = (d["holidayClosed"] as? Bool) ?? false
+                st.holidayNote = d["holidayNote"] as? String ?? ""
+                st.busyMode = (d["busyMode"] as? Bool) ?? false
+                st.prepMinutes = (d["prepMinutes"] as? NSNumber)?.intValue ?? 20
+                st.busyExtraMinutes = (d["busyExtraMinutes"] as? NSNumber)?.intValue ?? 15
+                if let h = d["hours"] as? [String: Any] {
+                    st.hours = h.compactMapValues { $0 as? String }
+                }
+                Task { @MainActor in self?.onStore?(st) }
+            }
+    }
+    private func watchTables() {
+        tablesListener?.remove()
+        tablesListener = Firestore.firestore().collection("restaurantTables")
+            .addSnapshotListener { [weak self] snap, _ in
+                let tables = (snap?.documents ?? []).compactMap { doc -> RestaurantTable? in
+                    let d = doc.data()
+                    guard let number = (d["number"] as? NSNumber)?.intValue else { return nil }
+                    if (d["isActive"] as? Bool) == false { return nil }
+                    return RestaurantTable(id: doc.documentID, number: number,
+                        capacity: (d["capacity"] as? NSNumber)?.intValue ?? 2,
+                        branchId: d["branchId"] as? String ?? "cobblebank")
+                }.sorted { $0.number < $1.number }
+                if !tables.isEmpty { Task { @MainActor in self?.onTables?(tables) } }
+            }
+    }
+    private func watchLocks() {
+        locksListener?.remove()
+        locksListener = Firestore.firestore().collection("tableLocks")
+            .addSnapshotListener { [weak self] snap, _ in
+                let ids = Set((snap?.documents ?? []).map(\.documentID))
+                Task { @MainActor in self?.onLockedTables?(ids) }
+            }
+    }
+    private func watchPromos() {
+        promosListener?.remove()
+        promosListener = Firestore.firestore().collection("promo_codes")
+            .whereField("isActive", isEqualTo: true)
+            .addSnapshotListener { [weak self] snap, _ in
+                let promos = (snap?.documents ?? []).compactMap { doc -> Promo? in
+                    let d = doc.data()
+                    let code = (d["code"] as? String ?? "").uppercased()
+                    guard !code.isEmpty else { return nil }
+                    if let until = (d["validUntil"] as? NSNumber)?.doubleValue,
+                       until > 0, Date(timeIntervalSince1970: until / 1000) < Date() { return nil }
+                    let type = d["type"] as? String ?? "percentage"
+                    let value = (d["value"] as? NSNumber)?.doubleValue ?? 0
+                    let minimum = (d["minOrderAmount"] as? NSNumber)?.doubleValue ?? 0
+                    let note = type == "percentage"
+                        ? "\(Int(value))% off · Minimum order \(aud(minimum))"
+                        : "\(aud(value)) off · Minimum order \(aud(minimum))"
+                    return Promo(id: code, title: d["title"] as? String ?? code,
+                                 percentOff: type == "percentage" ? value : 0,
+                                 minimum: minimum, note: note,
+                                 fixedOff: type == "percentage" ? 0 : value,
+                                 maxDiscount: (d["maxDiscountAmount"] as? NSNumber)?.doubleValue ?? 0)
+                }
+                if !promos.isEmpty { Task { @MainActor in self?.onPromos?(promos) } }
+            }
+    }
+    private func watchDeals() {
+        dealsListener?.remove()
+        dealsListener = Firestore.firestore().collection("special_deals")
+            .whereField("isPublished", isEqualTo: true)
+            .whereField("isActive", isEqualTo: true)
+            .addSnapshotListener { [weak self] snap, error in
+                // Permission-denied until special_deals rules are published:
+                // keep labelled sample deals, do not spam an error alert.
+                guard error == nil else { return }
+                let deals = (snap?.documents ?? []).map { doc -> SpecialDeal in
+                    let d = doc.data()
+                    return SpecialDeal(id: doc.documentID,
+                        title: d["title"] as? String ?? d["name"] as? String ?? "Special deal",
+                        detail: d["description"] as? String ?? d["detail"] as? String ?? "",
+                        price: (d["price"] as? NSNumber)?.doubleValue ?? 0,
+                        kind: d["kind"] as? String ?? d["category"] as? String ?? "Deal",
+                        emoji: "🎁",
+                        imageURL: (d["imageUrl"] as? String).flatMap { $0.isEmpty ? nil : $0 })
+                }
+                if !deals.isEmpty { Task { @MainActor in self?.onDeals?(deals) } }
+            }
+    }
+    private func watchGiftCards(uid: String?) {
+        giftListener?.remove(); giftListener = nil
+        guard configured, let uid else { return }
+        giftListener = Firestore.firestore().collection("gift_cards")
+            .whereField("ownerId", isEqualTo: uid)
+            .addSnapshotListener { [weak self] snap, _ in
+                let total = (snap?.documents ?? []).reduce(0.0) {
+                    $0 + max(0, ($1.data()["balance"] as? NSNumber)?.doubleValue ?? 0)
+                }
+                Task { @MainActor in self?.onGiftBalance?(total) }
+            }
+    }
+    private func watchNotifications(uid: String?) {
+        notificationsListener?.remove(); notificationsListener = nil
+        guard configured, uid != nil else { return }
+        notificationsListener = Firestore.firestore().collection("notifications")
+            .whereField("audience", isEqualTo: "customer")
+            .addSnapshotListener { [weak self] snap, _ in
+                let titles = (snap?.documents ?? []).compactMap { doc -> String? in
+                    let d = doc.data()
+                    if let owner = d["userId"] as? String, !owner.isEmpty, owner != uid { return nil }
+                    let title = d["title"] as? String ?? ""
+                    let body = d["body"] as? String ?? d["message"] as? String ?? ""
+                    return title.isEmpty ? nil : (body.isEmpty ? title : "\(title) - \(body)")
+                }
+                Task { @MainActor in self?.onNotifications?(titles) }
+            }
+    }
+
+    /// Claim a gift card by code (rules: unowned card -> own uid only).
+    func claimGiftCard(code: String) async throws {
+        guard configured, let user = currentUser else {
+            throw NSError(domain: "DN", code: 7, userInfo: [NSLocalizedDescriptionKey: "Sign in first to claim a gift card."])
+        }
+        let snap = try await Firestore.firestore().collection("gift_cards")
+            .whereField("code", isEqualTo: code.uppercased()).getDocuments()
+        guard let doc = snap.documents.first else {
+            throw NSError(domain: "DN", code: 8, userInfo: [NSLocalizedDescriptionKey: "Gift card code not found."])
+        }
+        let owner = doc.data()["ownerId"] as? String ?? ""
+        guard owner.isEmpty || owner == user.uid else {
+            throw NSError(domain: "DN", code: 9, userInfo: [NSLocalizedDescriptionKey: "That gift card belongs to another account."])
+        }
+        try await doc.reference.updateData(["ownerId": user.uid])
+    }
+
+    /// Create table locks (Flutter lock id: yyyy-MM-dd_tableN_HHmm).
+    /// Throws if a table was just booked by someone else.
+    func createTableLocks(lockIds: [String], tables: [Int], dateText: String, timeText: String) async throws {
+        guard configured, let user = currentUser else {
+            throw NSError(domain: "DN", code: 10, userInfo: [NSLocalizedDescriptionKey: "Sign in first so the reservation reaches Admin."])
+        }
+        let col = Firestore.firestore().collection("tableLocks")
+        for (i, lockId) in lockIds.enumerated() {
+            let existing = try await col.document(lockId).getDocument()
+            if existing.exists, (existing.data()?["userId"] as? String) != user.uid {
+                throw NSError(domain: "DN", code: 11, userInfo: [NSLocalizedDescriptionKey: "Table \(tables[i]) was just booked. Please choose another table."])
+            }
+        }
+        for (i, lockId) in lockIds.enumerated() {
+            try await col.document(lockId).setData([
+                "tableNumber": tables[i], "tableNumbers": tables,
+                "date": dateText, "time": timeText, "userId": user.uid,
+                "createdAt": FieldValue.serverTimestamp()
+            ])
+        }
+    }
+
+    /// Submit a review (reviews collection, own uid, rating 1-5).
+    func submitReview(rating: Int, comment: String, orderId: String) async throws {
+        guard configured, let user = currentUser else {
+            throw NSError(domain: "DN", code: 12, userInfo: [NSLocalizedDescriptionKey: "Sign in first to submit a review."])
+        }
+        _ = try await Firestore.firestore().collection("reviews").addDocument(data: [
+            "userId": user.uid, "rating": rating, "comment": comment,
+            "orderId": orderId, "createdAt": FieldValue.serverTimestamp(),
+            "source": "ios_swiftui"
+        ])
     }
 
     var currentUser: User? { configured ? Auth.auth().currentUser : nil }
@@ -86,6 +275,37 @@ final class FirebaseService {
         }
         let credential = GoogleAuthProvider.credential(withIDToken: idToken,
                                                        accessToken: result.user.accessToken.tokenString)
+        _ = try await Auth.auth().signIn(with: credential)
+    }
+    /// Facebook sign-in code is wired (OAuth -> Firebase credential).
+    /// Gate: needs a Meta app id in Info.plist (FacebookAppID +
+    /// fb<appid> URL scheme) and the Facebook provider enabled in
+    /// Firebase Auth with that app id/secret. Until then this throws
+    /// the exact setup message instead of pretending to work.
+    func signInWithFacebook() async throws {
+        guard configured else { throw NSError(domain: "DN", code: 1, userInfo: [NSLocalizedDescriptionKey: setupProblem]) }
+        let appId = Bundle.main.object(forInfoDictionaryKey: "FacebookAppID") as? String ?? ""
+        guard !appId.isEmpty, !appId.hasPrefix("REPLACE") else {
+            throw NSError(domain: "DN", code: 13, userInfo: [NSLocalizedDescriptionKey: "Facebook setup pending: create a Meta app, add its App ID to Info.plist (FacebookAppID + fb URL scheme), and enable Facebook in Firebase Auth. Use Google or email meanwhile."])
+        }
+        let redirect = "fb\(appId)://authorize"
+        var comps = URLComponents(string: "https://www.facebook.com/v19.0/dialog/oauth")!
+        comps.queryItems = [
+            URLQueryItem(name: "client_id", value: appId),
+            URLQueryItem(name: "redirect_uri", value: redirect),
+            URLQueryItem(name: "response_type", value: "token"),
+            URLQueryItem(name: "scope", value: "public_profile,email")
+        ]
+        let callback = try await WebAuthSession.present(url: comps.url!, scheme: "fb\(appId)")
+        let fragment = callback.fragment ?? ""
+        let token = fragment.split(separator: "&").compactMap { pair -> String? in
+            let kv = pair.split(separator: "=", maxSplits: 1)
+            return kv.count == 2 && kv[0] == "access_token" ? String(kv[1]) : nil
+        }.first
+        guard let token, !token.isEmpty else {
+            throw NSError(domain: "DN", code: 14, userInfo: [NSLocalizedDescriptionKey: "Facebook did not return an access token."])
+        }
+        let credential = FacebookAuthProvider.credential(withAccessToken: token)
         _ = try await Auth.auth().signIn(with: credential)
     }
     func signOut() throws {
@@ -199,23 +419,52 @@ final class FirebaseService {
     func loadProfile(uid: String) async {
         guard configured else { return }
         let db = Firestore.firestore()
-        var name = "", mobile = "", points: Int? = nil
+        var name = "", mobile = "", points: Int? = nil, favourites: [String] = []
         if let doc = try? await db.collection("users").document(uid).getDocument(), let d = doc.data() {
             name = d["name"] as? String ?? d["displayName"] as? String ?? ""
             mobile = d["mobile"] as? String ?? d["phone"] as? String ?? d["customerPhone"] as? String ?? ""
             points = (d["rewardPoints"] as? NSNumber)?.intValue
+            favourites = d["favourites"] as? [String] ?? []
         }
         if let doc = try? await db.collection("user_loyalty_data").document(uid).getDocument(), let d = doc.data(),
            let available = (d["availablePoints"] as? NSNumber)?.intValue {
             points = available
         }
-        onProfile?(name, mobile, points)
+        onProfile?(name, mobile, points, favourites)
     }
-    func saveProfile(name: String, mobile: String) async {
+    func saveProfile(name: String, mobile: String, favourites: [String] = []) async {
         guard configured, let user = currentUser else { return }
         try? await Firestore.firestore().collection("users").document(user.uid).setData([
             "name": name, "mobile": mobile, "email": user.email ?? "",
+            "favourites": favourites,
             "updatedAt": FieldValue.serverTimestamp()
         ], merge: true)
+    }
+}
+
+
+/// Minimal ASWebAuthenticationSession presenter for Facebook OAuth.
+@MainActor
+final class WebAuthSession: NSObject, ASWebAuthenticationPresentationContextProviding {
+    private var session: ASWebAuthenticationSession?
+    static func present(url: URL, scheme: String) async throws -> URL {
+        let holder = WebAuthSession()
+        return try await withCheckedThrowingContinuation { cont in
+            let session = ASWebAuthenticationSession(url: url, callbackURLScheme: scheme) { callback, error in
+                _ = holder // keep presentation provider alive
+                if let callback { cont.resume(returning: callback) }
+                else { cont.resume(throwing: error ?? NSError(domain: "DN", code: 15,
+                    userInfo: [NSLocalizedDescriptionKey: "Facebook sign-in was cancelled."])) }
+            }
+            session.presentationContextProvider = holder
+            session.prefersEphemeralWebBrowserSession = false
+            holder.session = session
+            session.start()
+        }
+    }
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        let scene = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+        return scene?.windows.first { $0.isKeyWindow } ?? ASPresentationAnchor()
     }
 }

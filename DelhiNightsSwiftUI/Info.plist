@@ -34,9 +34,15 @@
 				<!-- Replace with REVERSED_CLIENT_ID from the real
 				     GoogleService-Info.plist (com.googleusercontent.apps....) -->
 				<string>com.googleusercontent.apps.679661724443-q77jlq5a15170uqa7r9dspn7ac7ioofg</string>
+				<!-- Replace fbREPLACE_WITH_META_APP_ID with fb + your Meta App ID -->
+				<string>fbREPLACE_WITH_META_APP_ID</string>
 			</array>
 		</dict>
 	</array>
+	<key>FacebookAppID</key>
+	<string>REPLACE_WITH_META_APP_ID</string>
+	<key>FacebookDisplayName</key>
+	<string>Delhi Nights</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Delhi Nights uses the camera to scan the QR code on your table.</string>
 	<key>NSMicrophoneUsageDescription</key>

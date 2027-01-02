@@ -6,6 +6,10 @@ struct CartView: View {
     @EnvironmentObject var store: AppStore
     @Environment(\.dismiss) var dismiss
     @State private var showPayment = false
+    @State private var promoText = ""
+    @State private var giftText = ""
+    @State private var now = Date()
+    private let tick = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -26,6 +30,17 @@ struct CartView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 15) {
+                    if store.storeSettings.loaded {
+                        Label(store.storeClosedNow
+                              ? "Delhi Nights is currently closed. \(store.storeSettings.statusText). You can still schedule a pickup in opening hours."
+                              : "\(store.storeSettings.statusText) · Pickup \(store.storeSettings.prepMinutes + (store.storeSettings.busyMode ? store.storeSettings.busyExtraMinutes : 0)) mins",
+                              systemImage: store.storeClosedNow ? "clock.badge.exclamationmark" : "checkmark.circle.fill")
+                            .font(.caption.bold())
+                            .foregroundStyle(store.storeClosedNow ? .red : DN.green)
+                            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(store.storeClosedNow ? Color.red.opacity(0.08) : DN.green.opacity(0.08),
+                                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
                     if store.cart.isEmpty {
                         VStack(spacing: 12) {
                             Text("🛍️").font(.system(size: 60))
@@ -61,6 +76,7 @@ struct CartView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onReceive(tick) { now = $0 }
         .sheet(isPresented: $showPayment) {
             NavigationStack { PaymentView() }.environmentObject(store)
                 .presentationDetents([.large])
@@ -162,7 +178,7 @@ struct CartView: View {
                         .disabled(store.rewardPoints < 200)
                         .tint(DN.green)
                 }
-                Text("Sample account points until sign-in is wired.")
+                Text(store.isSignedIn ? "Live points from your account." : "Sample account points until you sign in.")
                     .font(.caption2).foregroundStyle(DN.muted)
             }
             .padding(13)
@@ -173,9 +189,29 @@ struct CartView: View {
                 Spacer()
                 Text(aud(store.giftCardBalance)).font(.subheadline.bold())
             }
+            HStack(spacing: 9) {
+                TextField("Gift card code", text: $giftText)
+                    .textInputAutocapitalization(.characters).autocorrectionDisabled()
+                    .padding(11).background(DN.cream, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(DN.border))
+                Button("Claim") { Task { await store.claimGiftCard(code: giftText) } }
+                    .font(.caption.bold()).foregroundStyle(.white)
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .background(DN.green, in: RoundedRectangle(cornerRadius: 12))
+            }
+            HStack(spacing: 9) {
+                TextField("Promo code", text: $promoText)
+                    .textInputAutocapitalization(.characters).autocorrectionDisabled()
+                    .padding(11).background(DN.cream, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(DN.border))
+                Button("Apply") { store.applyPromoCode(promoText) }
+                    .font(.caption.bold()).foregroundStyle(.white)
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .background(DN.green, in: RoundedRectangle(cornerRadius: 12))
+            }
 
-            Text("Available promo codes").font(.subheadline.bold())
-            ForEach(SampleData.promos) { promo in
+            Text(store.usingSamplePromos ? "Available promo codes (sample)" : "Available promo codes").font(.subheadline.bold())
+            ForEach(store.promos) { promo in
                 HStack(spacing: 10) {
                     Image(systemName: "tag.fill").foregroundStyle(DN.green)
                     VStack(alignment: .leading, spacing: 2) {
@@ -244,10 +280,38 @@ struct PaymentView: View {
                         Button("Edit items") { dismiss() }.font(.subheadline).foregroundStyle(DN.brown)
                     }
                     orderCard
-                    DatePicker("Pickup time", selection: $pickup, in: Date()...,
-                               displayedComponents: [.date, .hourAndMinute])
-                        .font(.subheadline.bold())
-                        .padding(14).dnCard()
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label("Pickup time · \(store.storeSettings.statusText)", systemImage: "clock.fill")
+                            .font(.subheadline.bold()).foregroundStyle(DN.green)
+                        let slots = store.storeSettings.pickupSlots()
+                        if slots.isEmpty {
+                            Text("No pickup slots in opening hours today/tomorrow.")
+                                .font(.caption).foregroundStyle(.red)
+                        } else {
+                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 9) {
+                                ForEach(slots, id: \.self) { slot in
+                                    Button {
+                                        pickup = slot; store.pickupTime = slot
+                                    } label: {
+                                        Text(slot.formatted(date: .omitted, time: .shortened))
+                                            .font(.caption.bold())
+                                            .foregroundStyle(pickup == slot ? .white : DN.green)
+                                            .frame(maxWidth: .infinity).padding(.vertical, 10)
+                                            .background(pickup == slot ? DN.green : DN.cream, in: Capsule())
+                                            .overlay(Capsule().stroke(DN.border))
+                                    }
+                                }
+                            }
+                            Text("Pickup \(pickup.formatted(date: .abbreviated, time: .shortened))")
+                                .font(.caption).foregroundStyle(DN.muted)
+                        }
+                    }
+                    .padding(14).dnCard()
+                    .onAppear {
+                        if let first = store.storeSettings.pickupSlots().first, pickup < Date() || !store.storeSettings.isWithinHours(pickup) {
+                            pickup = first
+                        }
+                    }
                     HStack(alignment: .bottom) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Payment Method").font(.title3.bold())
@@ -256,7 +320,7 @@ struct PaymentView: View {
                         Spacer()
                         Text("STRIPE").font(.caption.bold()).foregroundStyle(DN.muted)
                     }
-                    methodRow(id: "card", label: "Visa •••• 0006 · Expires 12/34 (sample saved card)", system: "creditcard.fill")
+                    methodRow(id: "card", label: "Card (Stripe test - no live money)", system: "creditcard.fill")
                     methodRow(id: "counter", label: "Pay at Counter", system: "banknote.fill")
                     Text(store.firebaseConfigured ? (store.isSignedIn ? "Signed in: order writes live to Firestore orders for Admin. Stripe native is pending, card is test only - no live money." : "Sign in from Profile first so the order reaches Admin.") : "Firebase setup pending (real GoogleService-Info.plist). Trial order only. Stripe native pending - no live money.")
                         .font(.caption2).foregroundStyle(DN.muted)
@@ -276,7 +340,7 @@ struct PaymentView: View {
                 }
             } label: {
                 HStack {
-                    Label("Pay now", systemImage: "lock.fill").fontWeight(.bold)
+                    Label(method == "card" ? "Pay now (test)" : "Place pickup order", systemImage: "lock.fill").fontWeight(.bold)
                     Spacer()
                     Text(aud(store.total)).fontWeight(.black)
                 }
@@ -405,8 +469,11 @@ struct PaymentSuccessView: View {
                     .scaleEffect(pop ? 1 : 0.5)
                     .animation(.spring(response: 0.55, dampingFraction: 0.55), value: pop)
                     .padding(.top, 34)
-                Text("Payment Successful!").font(.title2.bold()).foregroundStyle(.green)
-                Text("Your order has been placed successfully.")
+                Text(order.paymentMethod == "Pay at Counter" ? "Order Placed!" : "Payment Successful (test)!")
+                    .font(.title2.bold()).foregroundStyle(.green)
+                Text(order.paymentMethod == "Pay at Counter"
+                     ? "Pay at the counter when you pick up."
+                     : "Test card only - no live money was charged.")
                     .foregroundStyle(DN.muted)
                 Text("\(order.id) · \(aud(order.total)) · \(order.paymentMethod)\nPickup \(order.pickupTime.formatted(date: .abbreviated, time: .shortened))")
                     .font(.caption).foregroundStyle(DN.muted).multilineTextAlignment(.center)
@@ -424,7 +491,7 @@ struct PaymentSuccessView: View {
                     .padding(13)
                     .overlay(RoundedRectangle(cornerRadius: 9).stroke(DN.border))
                 Button("Submit review") {
-                    store.lastMessage = "Thanks for your \(rating)-star review"
+                    Task { await store.submitReview(rating: rating, comment: comment, orderId: order.id) }
                 }
                 .font(.caption.bold()).foregroundStyle(DN.green)
                 .padding(.horizontal, 18).padding(.vertical, 9)
@@ -441,6 +508,7 @@ struct PaymentSuccessView: View {
                         .background(DN.orange, in: Capsule())
                 }
                 Button {
+                    store.signOut()
                     dismiss()
                     store.showCart = false
                     store.tab = 5

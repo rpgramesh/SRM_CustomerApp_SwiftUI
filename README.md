@@ -110,3 +110,44 @@ yet because this build was prepared without the binary asset.
 ## 1 Jan 2027 parity update
 
 Header/bottom bar/segment/categories/Special Offers/Popular/Cart/Rewards-Gift-Promo/Secure Payment/success-review/Reorder/More now match the Flutter screenshots. Pickup total never adds delivery fee or tax (GST included). Sample menu/account/order history are labelled in the app until Firebase iOS config, sign-in, Firestore writes and Stripe native wiring are done.
+
+## 2 Jan 2027 all-function build 6 (1.0.5)
+
+Marker in branch bar: "All-function build 6".
+- Cart footer, summary and payment all use ONE total:
+  subtotal - promo - rewards - gift. Pickup FREE, GST included,
+  NO Taxes & Fees line, no delivery fee. (Screenshot bug A$15.33
+  total vs A$55.33 footer cannot recur: same store.total everywhere.)
+- Live storeSettings/main: closed logic matches Flutter - holiday
+  closed always blocks; inside opening hours the store is open even
+  if Admin Store open is OFF (auto-open, no closed banner at opening
+  time); outside hours closed with opens/closes time. Banner ticks.
+- Pickup segment is a real page: pickup slots in opening hours,
+  order items with steppers, Browse Menu, popular fill, checkout bar.
+- Offers fills the page: offer grid, live promo_codes, special deals
+  (live after special_deals rules publish, sample labelled until
+  then), popular dishes. Deals add to cart.
+- Reserve: live restaurantTables (sample 1-10 labelled until load),
+  multi-table select with capacity check, booked tables disabled from
+  tableLocks, Scan QR, pre-order items, special requests, opening
+  hours + finish-before-close validation, locks + reservation write
+  to Firestore for Admin.
+- Promo: live promo_codes (percent/fixed/max/minimum/expiry), code
+  entry in Cart. Gift cards: live balance for signed-in owner, claim
+  by code. Rewards: live availablePoints, 200 pts = A$10 capped.
+- Favourites sync to users/{uid}; live cart reprices and drops
+  sold-out lines; Reorder shows status timeline; review submits to
+  reviews collection; notifications/inbox read customer notifications.
+- Voice: add with quantity, remove, reorder, checkout, reserve,
+  offers, favourites, opening hours. Tap-a-phrase chips included.
+- Facebook sign-in CODE is wired (OAuth -> Firebase credential).
+  GATE (Ramesh, one time): create a Meta app, put its App ID in
+  Info.plist FacebookAppID and fb<AppID> URL scheme (replace the
+  REPLACE placeholders), enable Facebook in Firebase Console ->
+  Authentication -> Sign-in method with that App ID + App Secret
+  (secret only in Firebase Console, never in chat/repo). Until then
+  tapping Facebook shows that exact setup message.
+- QR camera: real camera on iPhone (permission prompt); Simulator
+  has no camera, manual table entry is the test path there.
+- Payment honest: Pay at Counter is live to Admin. Card is Stripe
+  TEST only, labelled, no live money, native Stripe SDK pending.

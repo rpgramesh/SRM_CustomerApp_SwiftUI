@@ -7,6 +7,8 @@ struct ReserveView: View {
     @State private var duration = 1.5
     @State private var payment = "Pay at Counter"
     @State private var confirmed = false
+    @State private var specialRequests = ""
+    @State private var showQR = false
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 15) {
@@ -33,6 +35,9 @@ struct ReserveView: View {
                 VStack(spacing: 14) {
                     DatePicker("Date and time", selection: $date, in: Date()...,
                                displayedComponents: [.date, .hourAndMinute])
+                    Label(store.storeSettings.statusText, systemImage: "clock.fill")
+                        .font(.caption.bold()).foregroundStyle(DN.green)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     HStack {
                         Text("Guests").font(.subheadline.bold())
                         Spacer()
@@ -57,13 +62,100 @@ struct ReserveView: View {
                 }
                 .padding(16).dnCard()
 
-                Text(store.firebaseConfigured ? (store.isSignedIn ? "Signed in: reservation writes live to Firestore reservations for Admin. Table choice/locks/opening-hours slots still pending." : "Sign in from Profile first so the reservation reaches Admin. Table choice/locks still pending.") : "Firebase setup pending (real GoogleService-Info.plist). Trial booking only. Table choice/locks pending.")
+                VStack(alignment: .leading, spacing: 11) {
+                    HStack {
+                        Label("Select Table", systemImage: "chair.fill")
+                            .font(.headline).foregroundStyle(DN.green)
+                        Spacer()
+                        Button { showQR = true } label: {
+                            Label("Scan QR", systemImage: "qrcode.viewfinder")
+                                .font(.caption.bold()).foregroundStyle(.white)
+                                .padding(.horizontal, 13).padding(.vertical, 8)
+                                .background(DN.green, in: Capsule())
+                        }
+                    }
+                    Text("Select one or more tables. Total capacity must cover your party. Booked tables cannot be selected.\(store.tables.isEmpty ? " (sample tables until live load)" : "")")
+                        .font(.caption).foregroundStyle(DN.muted)
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 9) {
+                        ForEach(store.branchTables) { table in
+                            let locked = store.isTableLocked(table.number, date: date)
+                            let selected = store.selectedTables.contains(table.number)
+                            Button {
+                                if selected { store.selectedTables.remove(table.number) }
+                                else { store.selectedTables.insert(table.number) }
+                            } label: {
+                                Text(locked ? "Table \(table.number) booked" : "Table \(table.number) (\(table.capacity))")
+                                    .font(.caption.bold()).lineLimit(1)
+                                    .foregroundStyle(selected ? .white : (locked ? DN.muted : DN.green))
+                                    .frame(maxWidth: .infinity).padding(.vertical, 11)
+                                    .background(selected ? DN.green : DN.cream, in: Capsule())
+                                    .overlay(Capsule().stroke(selected ? DN.gold : DN.border))
+                            }
+                            .disabled(locked)
+                            .opacity(locked ? 0.5 : 1)
+                        }
+                    }
+                    let capacity = store.branchTables.filter { store.selectedTables.contains($0.number) }.reduce(0) { $0 + $1.capacity }
+                    Text(capacity >= guests && capacity > 0
+                         ? "Seats \(capacity) for \(guests) guests ✓"
+                         : "Selected capacity \(capacity) / \(guests) guests")
+                        .font(.caption.bold()).foregroundStyle(capacity >= guests && capacity > 0 ? DN.green : .red)
+                }
+                .padding(16).dnCard()
+
+                VStack(alignment: .leading, spacing: 11) {
+                    HStack {
+                        Label("Pre-order Items (\(store.cartCount))", systemImage: "fork.knife")
+                            .font(.headline).foregroundStyle(DN.green)
+                        Spacer()
+                        Button("Browse Menu") { store.tab = 0 }
+                            .font(.caption.bold()).foregroundStyle(.white)
+                            .padding(.horizontal, 15).padding(.vertical, 9)
+                            .background(DN.green, in: Capsule())
+                    }
+                    if store.cart.isEmpty {
+                        Text("Add items, we keep them ready when you arrive.")
+                            .font(.caption).foregroundStyle(DN.muted)
+                    } else {
+                        ForEach(store.cart) { line in
+                            HStack(spacing: 11) {
+                                ThumbImage(imageURL: line.item.imageURL, emoji: line.item.emoji)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(line.quantity) × \(line.item.name)").font(.subheadline.bold()).lineLimit(1)
+                                    Text(aud(line.total)).font(.caption).foregroundStyle(DN.muted)
+                                }
+                                Spacer()
+                                StepperControl(item: line.item)
+                            }
+                        }
+                        Divider()
+                        HStack {
+                            Text("Items subtotal").font(.subheadline.bold())
+                            Spacer()
+                            Text(aud(store.subtotal)).font(.subheadline.bold())
+                        }
+                        HStack {
+                            Text("Payable (GST included, pickup/table fee FREE)").font(.caption).foregroundStyle(DN.muted)
+                            Spacer()
+                            Text(aud(store.total)).font(.headline).foregroundStyle(DN.green)
+                        }
+                    }
+                    TextField("Special Requests (Optional)", text: $specialRequests, axis: .vertical)
+                        .lineLimit(1...3).padding(12)
+                        .background(DN.cream, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(DN.border))
+                }
+                .padding(16).dnCard()
+
+                Text(store.firebaseConfigured ? (store.isSignedIn ? "Signed in: reservation + table locks write live to Firestore for Admin." : "Sign in from Profile first so the reservation reaches Admin.") : "Firebase setup pending. Trial booking only.")
                     .font(.caption).foregroundStyle(DN.muted)
 
                 GoldButton(title: "Reserve Table", system: "calendar.badge.checkmark") {
                     Task {
-                        confirmed = await store.reserveTable(date: date, guests: guests,
-                                                             durationHours: duration, payment: payment)
+                        confirmed = await store.reserveTable(
+                            date: date, guests: guests, durationHours: duration, payment: payment,
+                            tables: store.branchTables.filter { store.selectedTables.contains($0.number) },
+                            specialRequests: specialRequests)
                     }
                 }
             }
@@ -73,6 +165,10 @@ struct ReserveView: View {
         .scrollIndicators(.visible)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DN.cream)
+        .sheet(isPresented: $showQR) {
+            QRScannerView().environmentObject(store)
+                .presentationDetents([.large]).presentationDragIndicator(.visible)
+        }
         .alert(store.firebaseConfigured && store.isSignedIn ? "Reservation sent to Admin" : "Reservation details saved (trial)", isPresented: $confirmed) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -84,16 +180,31 @@ struct ReserveView: View {
 /// Flutter Offers tab: Special Offers grid + promo codes + special deals.
 struct OffersView: View {
     @EnvironmentObject var store: AppStore
+    var embedded = false
     var body: some View {
         VStack(spacing: 0) {
-            DNHeader(title: "Special Offers")
+            if !embedded { DNHeader(title: "Special Offers") }
             ScrollView {
                 VStack(alignment: .leading, spacing: 15) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Special Offers").font(.title3.bold()).foregroundStyle(.white)
+                            Text("\(store.menu.filter(\.isSpecialOffer).count) items on offer")
+                                .font(.caption).foregroundStyle(.white.opacity(0.85))
+                        }
+                        Spacer()
+                        Button("View All") { store.tab = 0 }
+                            .font(.caption.bold()).foregroundStyle(DN.green)
+                            .padding(.horizontal, 15).padding(.vertical, 9)
+                            .background(.white, in: Capsule())
+                    }
+                    .padding(16)
+                    .background(DN.green, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 13) {
-                        ForEach(store.menu.filter(\.isSpecialOffer)) { item in DishCard(item: item) }
+                        ForEach(store.menu.filter(\.isSpecialOffer).isEmpty ? Array(store.menu.prefix(4)) : store.menu.filter(\.isSpecialOffer)) { item in DishCard(item: item) }
                     }
                     Text("Promo codes").font(.title3.bold())
-                    ForEach(SampleData.promos) { promo in
+                    ForEach(store.promos) { promo in
                         HStack(spacing: 11) {
                             TinyIcon(system: "ticket.fill", tint: .orange)
                             VStack(alignment: .leading, spacing: 2) {
@@ -110,7 +221,7 @@ struct OffersView: View {
                         .padding(13).dnCard()
                     }
                     Text("Special deals").font(.title3.bold())
-                    ForEach(SampleData.deals) { deal in
+                    ForEach(store.deals) { deal in
                         HStack(spacing: 14) {
                             Text(deal.emoji).font(.system(size: 44))
                                 .frame(width: 74, height: 74)
@@ -123,10 +234,24 @@ struct OffersView: View {
                                 Text(aud(deal.price)).font(.headline).foregroundStyle(DN.green)
                             }
                             Spacer()
+                            Button {
+                                store.add(MenuItem(id: "deal-\(deal.id)", name: deal.title,
+                                                   detail: deal.detail, price: deal.price,
+                                                   category: deal.kind, imageURL: deal.imageURL,
+                                                   emoji: deal.emoji))
+                                store.showCart = true
+                            } label: {
+                                Image(systemName: "plus").font(.headline.bold()).foregroundStyle(.white)
+                                    .frame(width: 38, height: 38).background(DN.green, in: Circle())
+                            }
                         }
                         .padding(13).dnCard().tilt3D()
                     }
-                    Text("Sample deals - live special_deals need the Firestore rules publish, same as Flutter.")
+                    Text(store.usingSampleDeals ? "Sample deals - live special_deals need the Firestore rules publish, same as Flutter." : "Live deals from Admin.")
+                    Text("Popular Dishes").font(.title3.bold())
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 13) {
+                        ForEach(store.menu.filter(\.isPopular).isEmpty ? Array(store.menu.prefix(4)) : store.menu.filter(\.isPopular)) { item in DishCard(item: item) }
+                    }
                         .font(.caption).foregroundStyle(DN.muted)
                 }
                 .padding(14).padding(.bottom, 24)
@@ -195,6 +320,7 @@ struct ReorderCard: View {
             Label(order.createdAt.formatted(date: .numeric, time: .omitted), systemImage: "calendar")
                 .font(.caption.bold()).foregroundStyle(DN.muted)
                 .padding(.top, 7)
+            StatusTimeline(status: order.status).padding(.top, 11)
             Divider().padding(.vertical, 11)
             ForEach(Array(order.items.enumerated()), id: \.offset) { index, line in
                 HStack(spacing: 11) {

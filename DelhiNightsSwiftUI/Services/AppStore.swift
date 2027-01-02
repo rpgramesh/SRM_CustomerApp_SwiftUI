@@ -31,6 +31,32 @@ final class AppStore: ObservableObject {
     @Published var customerMobile: String = ""
     @Published var appliedPromo: Promo? = nil
     @Published var lastMessage: String? = nil
+    @Published var storeSettings = StoreSettings()
+    @Published var tables: [RestaurantTable] = []
+    @Published var lockedTableIds: Set<String> = []
+    @Published var promos: [Promo] = SampleData.promos
+    @Published var usingSamplePromos = true
+    @Published var deals: [SpecialDeal] = SampleData.deals
+    @Published var usingSampleDeals = true
+    @Published var notifications: [String] = []
+    @Published var selectedTables: Set<Int> = []
+    @Published var pickupTime: Date = Date().addingTimeInterval(30 * 60)
+    var storeClosedNow: Bool { storeSettings.closedNow }
+    /// Tables for the selected branch; sample 1-10 until live tables load.
+    var branchTables: [RestaurantTable] {
+        let live = tables.filter { $0.branchId == branch.id || $0.branchId.isEmpty }
+        if !live.isEmpty { return live }
+        let caps = [1:2,2:2,3:2,4:2,5:4,6:4,7:4,8:4,9:6,10:8]
+        return caps.keys.sorted().map { RestaurantTable(id: "sample\($0)", number: $0, capacity: caps[$0] ?? 2, branchId: branch.id) }
+    }
+    func lockId(table: Int, date: Date) -> String {
+        let fmt = DateFormatter(); fmt.dateFormat = "yyyy-MM-dd"
+        let cal = Calendar.current
+        return "\(fmt.string(from: date))_table\(table)_\(String(format: "%02d%02d", cal.component(.hour, from: date), cal.component(.minute, from: date)))"
+    }
+    func isTableLocked(_ table: Int, date: Date) -> Bool {
+        lockedTableIds.contains(lockId(table: table, date: date))
+    }
     // Firebase (delhinightsapps). Live only with the real
     // GoogleService-Info.plist for this bundle id; sample otherwise.
     @Published var firebaseConfigured = false
@@ -62,17 +88,41 @@ final class AppStore: ObservableObject {
             }
         }
         firebase.onMenu = { [weak self] items in
-            self?.menu = items
-            self?.usingSampleMenu = false
+            guard let self else { return }
+            self.menu = items
+            self.usingSampleMenu = false
+            // Live cart refresh: reprice from menu, remove sold-out lines.
+            var removed: [String] = []
+            self.cart = self.cart.compactMap { line in
+                guard let fresh = items.first(where: { $0.id == line.item.id }) else { return line }
+                if !fresh.isAvailable { removed.append(fresh.name); return nil }
+                return CartLine(item: fresh, quantity: line.quantity)
+            }
+            if !removed.isEmpty {
+                self.lastMessage = "Removed sold-out from cart: \(removed.joined(separator: ", "))"
+                self.saveLocal()
+            }
         }
         firebase.onOrders = { [weak self] live in
             self?.orders = live
         }
-        firebase.onProfile = { [weak self] name, mobile, points in
+        firebase.onProfile = { [weak self] name, mobile, points, favourites in
             if !name.isEmpty { self?.customerName = name }
             if !mobile.isEmpty { self?.customerMobile = mobile }
             if let points { self?.rewardPoints = points }
+            if !favourites.isEmpty { self?.favourites = Set(favourites) }
         }
+        firebase.onStore = { [weak self] st in self?.storeSettings = st }
+        firebase.onTables = { [weak self] tables in self?.tables = tables }
+        firebase.onLockedTables = { [weak self] ids in self?.lockedTableIds = ids }
+        firebase.onPromos = { [weak self] promos in
+            self?.promos = promos; self?.usingSamplePromos = false
+        }
+        firebase.onDeals = { [weak self] deals in
+            self?.deals = deals; self?.usingSampleDeals = false
+        }
+        firebase.onGiftBalance = { [weak self] balance in self?.giftCardBalance = balance }
+        firebase.onNotifications = { [weak self] titles in self?.notifications = titles }
         firebase.onError = { [weak self] message in self?.lastMessage = message }
         firebase.start()
         firebaseConfigured = firebase.configured
@@ -85,6 +135,19 @@ final class AppStore: ObservableObject {
     }
     func createAccount(email: String, password: String) async {
         do { try await firebase.createAccount(email: email, password: password); lastMessage = "Account created" }
+        catch { lastMessage = error.localizedDescription }
+    }
+    func signInWithFacebook() async {
+        do { try await firebase.signInWithFacebook(); lastMessage = "Signed in with Facebook" }
+        catch { lastMessage = error.localizedDescription }
+    }
+    func claimGiftCard(code: String) async {
+        do { try await firebase.claimGiftCard(code: code); lastMessage = "Gift card claimed" }
+        catch { lastMessage = error.localizedDescription }
+    }
+    func submitReview(rating: Int, comment: String, orderId: String) async {
+        do { try await firebase.submitReview(rating: rating, comment: comment, orderId: orderId)
+             lastMessage = "Thanks for your \(rating)-star review" }
         catch { lastMessage = error.localizedDescription }
     }
     func signInWithGoogle() async {
@@ -109,10 +172,13 @@ final class AppStore: ObservableObject {
     var subtotal: Double { cart.reduce(0) { $0 + $1.total } }
     var promoDiscount: Double {
         guard let promo = appliedPromo, subtotal >= promo.minimum else { return 0 }
-        return (subtotal * promo.percentOff / 100 * 100).rounded() / 100
+        var discount = promo.fixedOff > 0 ? promo.fixedOff : subtotal * promo.percentOff / 100
+        if promo.maxDiscount > 0 { discount = min(discount, promo.maxDiscount) }
+        return min(subtotal, (discount * 100).rounded() / 100)
     }
     var rewardsDiscount: Double {
-        (useRewards && rewardPoints >= 200) ? 10.0 : 0   // 200 pts = A$10
+        // 200 pts = A$10, never more than what is left to pay.
+        (useRewards && rewardPoints >= 200) ? min(10.0, max(0, subtotal - promoDiscount)) : 0
     }
     var giftDiscount: Double {
         min(giftCardBalance, max(0, subtotal - promoDiscount - rewardsDiscount))
@@ -149,6 +215,7 @@ final class AppStore: ObservableObject {
     func toggleFavourite(_ item: MenuItem) {
         if favourites.contains(item.id) { favourites.remove(item.id) } else { favourites.insert(item.id) }
         saveLocal()
+        if isSignedIn { saveProfile() }
     }
 
     /// Table QR scanned/entered: remember table (+ branch if in QR),
@@ -173,12 +240,26 @@ final class AppStore: ObservableObject {
     }
 
     func removePromo() { appliedPromo = nil }
+    func applyPromoCode(_ code: String) {
+        let clean = code.trimmingCharacters(in: .whitespaces).uppercased()
+        guard !clean.isEmpty else { return }
+        if let promo = promos.first(where: { $0.id == clean }) {
+            applyPromo(promo)
+        } else {
+            lastMessage = "Invalid or inactive promo code"
+        }
+    }
 
     /// Pickup order. Signed in + Firebase configured: writes to the
     /// shared Firestore `orders` collection with Flutter field names,
     /// so Admin sees it. Otherwise a labelled local trial order.
     /// Returns nil on a live-write failure (cart is kept).
     func placePickupOrder(pickupTime: Date, paymentMethod: String) async -> Order? {
+        guard !cart.isEmpty else { lastMessage = "Your cart is empty"; return nil }
+        guard storeSettings.isWithinHours(pickupTime) else {
+            lastMessage = "Pickup time is outside opening hours. \(storeSettings.statusText)."
+            return nil
+        }
         let localId = "DN-" + String(Int(Date().timeIntervalSince1970) % 100000)
         var order = Order(
             id: localId,
@@ -213,6 +294,8 @@ final class AppStore: ObservableObject {
                 "memberMoneyDiscount": rewardsDiscount,
                 "giftCardDiscount": giftDiscount,
                 "deliveryFee": 0,
+                "taxAmount": 0,
+                "discountAmount": promoDiscount + rewardsDiscount + giftDiscount,
                 "totalAmount": total,
                 "total": total,
                 "status": "pending",
@@ -245,19 +328,56 @@ final class AppStore: ObservableObject {
 
     /// Table reservation. Signed in + configured: writes `reservations`
     /// with Flutter field names. Table choice/locks still pending.
-    func reserveTable(date: Date, guests: Int, durationHours: Double, payment: String) async -> Bool {
+    func reserveTable(date: Date, guests: Int, durationHours: Double, payment: String,
+                      tables chosen: [RestaurantTable] = [], specialRequests: String = "") async -> Bool {
+        let end = date.addingTimeInterval(durationHours * 3600)
+        guard date > Date() else { lastMessage = "Please choose a future date and time."; return false }
+        guard storeSettings.isWithinHours(date, end: end) else {
+            lastMessage = "Table can be booked only during opening hours, and must finish before closing. \(storeSettings.statusText)."
+            return false
+        }
+        let capacity = chosen.reduce(0) { $0 + $1.capacity }
+        if !chosen.isEmpty && capacity < guests {
+            lastMessage = "Selected tables seat \(capacity), less than \(guests) guests. Add another table."
+            return false
+        }
+        if payment == "Pay Now" && cart.isEmpty {
+            lastMessage = "Add pre-order items first, or choose Pay at Counter."
+            return false
+        }
         if firebaseConfigured && isSignedIn {
             let uid = FirebaseService.shared.currentUser?.uid ?? ""
             let fmt = DateFormatter(); fmt.dateFormat = "yyyy-MM-dd"
             let timeFmt = DateFormatter(); timeFmt.dateFormat = "HH:mm"
+            // Lock tables first (same lock ids as Flutter).
+            if !chosen.isEmpty {
+                do {
+                    try await firebase.createTableLocks(
+                        lockIds: chosen.map { lockId(table: $0.number, date: date) },
+                        tables: chosen.map(\.number),
+                        dateText: fmt.string(from: date),
+                        timeText: timeFmt.string(from: date))
+                } catch {
+                    lastMessage = error.localizedDescription
+                    return false
+                }
+            }
             let data: [String: Any] = [
                 "userId": uid,
                 "customerName": customerName.isEmpty ? signedInName : customerName,
                 "customerEmail": signedInEmail ?? "",
                 "customerPhone": customerMobile,
                 "branchId": branch.id,
-                "tableNumber": selectedTable ?? 0,
-                "tableNumbers": selectedTable.map { [$0] } ?? [],
+                "tableNumber": chosen.first?.number ?? selectedTable ?? 0,
+                "tableNumbers": chosen.isEmpty ? (selectedTable.map { [$0] } ?? []) : chosen.map(\.number),
+                "capacities": chosen.map(\.capacity),
+                "totalCapacity": capacity,
+                "tableLockIds": chosen.map { lockId(table: $0.number, date: date) },
+                "specialRequests": specialRequests,
+                "promoCode": appliedPromo?.id ?? "",
+                "promoDiscount": promoDiscount,
+                "memberMoneyDiscount": rewardsDiscount,
+                "giftCardDiscount": giftDiscount,
                 "date": fmt.string(from: date),
                 "time": timeFmt.string(from: date),
                 "reservationAt": date,
@@ -275,7 +395,11 @@ final class AppStore: ObservableObject {
                 "createdAt": Date(),
                 "updatedAt": Date()
             ]
-            do { _ = try await firebase.placeReservation(data); return true }
+            do {
+                _ = try await firebase.placeReservation(data)
+                cart = []; appliedPromo = nil; useRewards = false; saveLocal()
+                return true
+            }
             catch { lastMessage = "Reservation not sent: \(error.localizedDescription)"; return false }
         }
         if firebaseConfigured && !isSignedIn {
@@ -333,6 +457,6 @@ final class AppStore: ObservableObject {
 
     func saveProfile() {
         saveLocal()
-        Task { await firebase.saveProfile(name: customerName, mobile: customerMobile) }
+        Task { await firebase.saveProfile(name: customerName, mobile: customerMobile, favourites: Array(favourites)) }
     }
 }

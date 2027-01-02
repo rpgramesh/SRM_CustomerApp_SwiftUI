@@ -45,3 +45,13 @@ Done = in this build, Partial = UI/sample only, Pending = not started.
 4. Stripe iOS SDK against the existing test server, saved cards.
 5. Reserve tables/locks/QR, opening-hours slots, special deals live.
 6. App icon/logo asset, TestFlight (needs Apple Developer enrolment).
+
+## 2 Jan 2027 build 6 update
+Done in code, test pending: one-total cart (no tax/fees), live
+storeSettings closed/auto-open logic, Pickup page with slots, Offers
+fill + live promos/deals, Reserve live tables/locks/capacity/QR/
+pre-order, gift claim + live balance, favourites sync, voice intents,
+notifications, review submit, Facebook OAuth code (Meta/Firebase
+gate), QR camera (real iPhone; Simulator manual entry).
+Still pending: Stripe native test/saved cards, Apple sign-in, FCM,
+special_deals rules publish, Facebook Meta app gate, TestFlight.

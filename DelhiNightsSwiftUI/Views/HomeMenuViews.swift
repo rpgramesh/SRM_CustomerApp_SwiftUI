@@ -126,10 +126,15 @@ struct HomeView: View {
         VStack(spacing: 0) {
             DNHeader()
             BranchBar()
+            if segment != "Menu" {
+                segmentBar.padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 4)
+            }
             if segment == "Reserve" {
                 ReserveView()
             } else if segment == "Offers" {
-                OffersView()
+                OffersView(embedded: true)
+            } else if segment == "Pickup" {
+                PickupView { segment = "Menu" }
             } else {
                 menuScroll
             }
@@ -157,6 +162,8 @@ struct HomeView: View {
                     }
                     .padding(.horizontal, 2).padding(.vertical, 2)
                 }
+                Label(store.storeSettings.statusText, systemImage: store.storeClosedNow ? "clock.badge.exclamationmark" : "checkmark.circle.fill")
+                    .font(.caption.bold()).foregroundStyle(store.storeClosedNow ? .red : DN.green)
                 if store.usingSampleMenu {
                     Label(store.firebaseConfigured ? "Live menu from Firestore menuItems (delhinightsapps)." : "Sample menu. Add the real GoogleService-Info.plist for the live menu.",
                           systemImage: "info.circle.fill")
@@ -174,7 +181,11 @@ struct HomeView: View {
                     }
                     Text("Popular Dishes").font(.title3.bold()).foregroundStyle(DN.ink)
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 13) {
-                        ForEach(store.menu.filter(\.isPopular)) { item in DishCard(item: item) }
+                        ForEach(store.menu.filter(\.isPopular).isEmpty ? Array(store.menu.prefix(6)) : store.menu.filter(\.isPopular)) { item in DishCard(item: item) }
+                    }
+                    Text("All Dishes").font(.title3.bold()).foregroundStyle(DN.ink)
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 13) {
+                        ForEach(store.menu) { item in DishCard(item: item) }
                     }
                 } else {
                     Text(category == "All" ? "Results" : category)
@@ -199,7 +210,7 @@ struct HomeView: View {
     private var segmentBar: some View {
         HStack(spacing: 0) {
             segmentItem("Menu", "fork.knife", badge: 0)
-            segmentItem("Reserve", "chair.fill", badge: store.orders.count)
+            segmentItem("Reserve", "chair.fill", badge: store.selectedTables.count)
             segmentItem("Pickup", "takeoutbag.and.cup.and.straw.fill", badge: store.cartCount)
             segmentItem("Offers", "gift.fill", badge: 0)
         }
@@ -210,11 +221,7 @@ struct HomeView: View {
 
     private func segmentItem(_ label: String, _ system: String, badge: Int) -> some View {
         Button {
-            if label == "Pickup" {
-                store.showCart = true
-            } else {
-                withAnimation { segment = label }
-            }
+            withAnimation { segment = label }
         } label: {
             ZStack(alignment: .topTrailing) {
                 HStack(spacing: 5) {
@@ -231,6 +238,121 @@ struct HomeView: View {
                         .background(DN.gold, in: Capsule())
                         .offset(x: -4, y: -4)
                 }
+            }
+        }
+    }
+}
+
+
+/// Pickup segment (Flutter screenshot): pickup time, order items,
+/// browse menu, popular fill - no half-empty page.
+struct PickupView: View {
+    @EnvironmentObject var store: AppStore
+    var browseMenu: () -> Void
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 15) {
+                    HStack(spacing: 13) {
+                        Image(systemName: "storefront.fill").foregroundStyle(.white)
+                            .frame(width: 48, height: 48).background(DN.green, in: Circle())
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Pickup · \(store.storeSettings.prepMinutes + (store.storeSettings.busyMode ? store.storeSettings.busyExtraMinutes : 0)) mins")
+                                .font(.headline)
+                            Text(store.storeSettings.statusText)
+                                .font(.caption).foregroundStyle(store.storeClosedNow ? .red : DN.muted)
+                        }
+                        Spacer()
+                        Text(store.pickupTime.formatted(date: .omitted, time: .shortened))
+                            .font(.subheadline.bold()).foregroundStyle(DN.green)
+                            .padding(.horizontal, 14).padding(.vertical, 9)
+                            .overlay(Capsule().stroke(DN.border))
+                    }
+                    .padding(15).dnCard()
+
+                    let slots = store.storeSettings.pickupSlots()
+                    if !slots.isEmpty {
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 9) {
+                            ForEach(slots.prefix(9), id: \.self) { slot in
+                                Button { store.pickupTime = slot } label: {
+                                    Text(slot.formatted(date: .omitted, time: .shortened))
+                                        .font(.caption.bold())
+                                        .foregroundStyle(store.pickupTime == slot ? .white : DN.green)
+                                        .frame(maxWidth: .infinity).padding(.vertical, 10)
+                                        .background(store.pickupTime == slot ? DN.green : .white, in: Capsule())
+                                        .overlay(Capsule().stroke(DN.border))
+                                }
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 11) {
+                        HStack {
+                            Label("Order Items", systemImage: "fork.knife")
+                                .font(.headline).foregroundStyle(DN.green)
+                            Spacer()
+                            Button("Browse Menu") { browseMenu() }
+                                .font(.caption.bold()).foregroundStyle(.white)
+                                .padding(.horizontal, 15).padding(.vertical, 9)
+                                .background(DN.green, in: Capsule())
+                        }
+                        if store.cart.isEmpty {
+                            Text("Browse the menu and add items. They will show here.")
+                                .font(.caption).foregroundStyle(DN.muted)
+                            Text("No items selected yet.").font(.subheadline.bold())
+                        } else {
+                            ForEach(store.cart) { line in
+                                HStack(spacing: 11) {
+                                    ThumbImage(imageURL: line.item.imageURL, emoji: line.item.emoji)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("\(line.quantity) × \(line.item.name)").font(.subheadline.bold()).lineLimit(1)
+                                        Text(aud(line.total)).font(.caption).foregroundStyle(DN.muted)
+                                    }
+                                    Spacer()
+                                    StepperControl(item: line.item)
+                                }
+                            }
+                            Divider()
+                            HStack {
+                                Text("Total (GST included)").font(.headline)
+                                Spacer()
+                                Text(aud(store.total)).font(.headline).foregroundStyle(DN.green)
+                            }
+                            Text("Pickup fee FREE · no delivery fee, no added tax")
+                                .font(.caption2).foregroundStyle(DN.muted)
+                        }
+                    }
+                    .padding(15).dnCard()
+
+                    Text("Popular for pickup").font(.title3.bold())
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 13) {
+                        ForEach(store.menu.filter(\.isPopular).isEmpty ? Array(store.menu.prefix(4)) : Array(store.menu.filter(\.isPopular).prefix(4))) { item in
+                            DishCard(item: item)
+                        }
+                    }
+                }
+                .padding(14).padding(.bottom, 24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollIndicators(.visible)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(DN.cream)
+            Button { if store.cartCount > 0 { store.showCart = true } else { browseMenu() } } label: {
+                HStack {
+                    Text(store.cartCount > 0 ? "Checkout pickup" : "Add items to checkout").fontWeight(.bold)
+                    Spacer()
+                    Text(aud(store.total)).fontWeight(.black)
+                }
+                .foregroundStyle(.white).padding(.horizontal, 20).padding(.vertical, 16)
+                .background(store.cartCount > 0 ? DN.green : DN.muted,
+                            in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .padding(14).background(.white)
+        }
+        .onAppear {
+            if let first = store.storeSettings.pickupSlots().first,
+               store.pickupTime < Date() || !store.storeSettings.isWithinHours(store.pickupTime) {
+                store.pickupTime = first
             }
         }
     }

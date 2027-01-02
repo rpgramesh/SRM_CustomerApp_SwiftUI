@@ -66,6 +66,34 @@ final class VoiceAssistant: ObservableObject {
 
     func handle(store: AppStore) {
         let text = transcript.lowercased()
+        if text.contains("checkout") || text.contains("pay") {
+            if store.cartCount > 0 { store.showCart = true; reply = "Opening your cart to checkout." }
+            else { reply = "Your cart is empty. Say: add butter chicken." }
+            return
+        }
+        if text.contains("reserve") || text.contains("book a table") {
+            store.tab = 2; reply = "Opening Reserve. Choose date, guests and table."
+            return
+        }
+        if text.contains("offer") || text.contains("promo") {
+            store.tab = 1; reply = "Here are today's offers and promo codes."
+            return
+        }
+        if text.contains("favourite") || text.contains("favorite") {
+            store.showFavourites = true; reply = "Here are your favourite dishes."
+            return
+        }
+        if text.contains("open") && (text.contains("when") || text.contains("time") || text.contains("close")) {
+            reply = store.storeSettings.statusText
+            return
+        }
+        if text.contains("remove") || text.contains("delete") {
+            if let line = store.cart.first(where: { text.contains($0.item.name.lowercased()) }) {
+                store.setQuantity(line.item, 0)
+                reply = "Removed \(line.item.name) from your cart."
+            } else { reply = "That dish is not in your cart." }
+            return
+        }
         if text.contains("reorder") || text.contains("last order") {
             if let last = store.orders.first {
                 store.reorder(last)
@@ -76,8 +104,11 @@ final class VoiceAssistant: ObservableObject {
             return
         }
         if let item = store.menu.first(where: { text.contains($0.name.lowercased()) }) {
-            store.add(item)
-            reply = "Added \(item.name). Say checkout when ready."
+            let words = ["one":1,"two":2,"three":3,"four":4,"five":5,"six":6]
+            let qty = words.first(where: { text.contains($0.key) })?.value
+                ?? text.split(separator: " ").compactMap { Int($0) }.first ?? 1
+            store.setQuantity(item, store.quantity(of: item) + qty)
+            reply = "Added \(qty) × \(item.name). Say checkout when ready."
             return
         }
         reply = "I heard: \(transcript). Try: add butter chicken."
@@ -114,6 +145,27 @@ struct VoiceView: View {
                     .multilineTextAlignment(.center).padding(.horizontal)
             }
             Text(voice.reply).foregroundStyle(DN.muted).multilineTextAlignment(.center).padding(.horizontal)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Try saying").font(.headline).foregroundStyle(DN.green)
+                ForEach(["Add two butter chicken", "Reorder my last order", "Remove garlic naan",
+                         "Book a table", "Show offers", "When do you close?", "Checkout"], id: \.self) { phrase in
+                    Button {
+                        voice.transcript = phrase
+                        voice.handle(store: store)
+                    } label: {
+                        Label(phrase, systemImage: "mic.fill")
+                            .font(.subheadline).foregroundStyle(DN.ink)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12).background(.white, in: RoundedRectangle(cornerRadius: 13))
+                            .overlay(RoundedRectangle(cornerRadius: 13).stroke(DN.border))
+                    }
+                }
+                if store.cartCount > 0 {
+                    Text("Cart: \(store.cartCount) items · \(aud(store.total))")
+                        .font(.subheadline.bold()).foregroundStyle(DN.green)
+                }
+            }
+            .padding(.horizontal)
             Spacer(minLength: 24)
             }
             .padding(.vertical, 24)
@@ -142,14 +194,18 @@ struct MoreView: View {
                     card("My Orders", "Pickup orders and table reservations", "bag.fill", .pink) {
                         store.tab = 4
                     }
-                    card("Notifications", "Order updates, offers and rewards", "bell.fill", .yellow) {
-                        store.lastMessage = "Notifications: order and offer updates (push wiring pending)"
+                    card("Notifications", store.notifications.isEmpty ? "Order updates, offers and rewards" : "\(store.notifications.count) updates", "bell.fill", .yellow) {
+                        store.lastMessage = store.notifications.isEmpty
+                            ? (store.isSignedIn ? "No notifications yet." : "Sign in to see your notifications.")
+                            : store.notifications.prefix(5).joined(separator: "\n")
                     }
                     card("Inbox", "Messages from Delhi Nights", "envelope.fill", .blue) {
-                        store.lastMessage = "Inbox: messages from Delhi Nights (wiring pending)"
+                        store.lastMessage = store.notifications.isEmpty
+                            ? "No messages yet. Order and offer updates will show here."
+                            : store.notifications.prefix(5).joined(separator: "\n")
                     }
                     card("About Us", "Delhi Nights story and store details", "info.circle.fill", .blue) {
-                        store.lastMessage = "Delhi Nights - \(store.branch.name), \(store.branch.address)"
+                        store.lastMessage = "Delhi Nights - \(store.branch.name)\n\(store.branch.address)\n\(store.storeSettings.statusText)\nPickup only."
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
@@ -159,20 +215,32 @@ struct MoreView: View {
                             Text("⭐").font(.system(size: 38))
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("\(store.rewardPoints) points").font(.headline)
-                                Text("\(aud(store.memberMoney)) member money · 200 pts = A$10 (sample account)")
+                                Text("\(aud(store.memberMoney)) member money · 200 pts = A$10\(store.isSignedIn ? "" : " (sample account)")")
                                     .font(.caption).foregroundStyle(DN.muted)
                                 ProgressView(value: Double(store.rewardPoints % 200), total: 200).tint(DN.gold)
                             }
                         }
                         Divider()
-                        row("Gift Cards", "gift.fill", .pink, "Balance \(aud(store.giftCardBalance)) · buy/claim Stripe test wiring pending")
-                        row("Refer a Friend", "person.2.fill", .purple, "Friend 100 pts, you 200 pts")
-                        row("Reviews", "star.fill", .orange, "Cobblebank 4.2 from 582 Google reviews")
-                        row("Favourites", "heart.fill", .red, "\(store.favourites.count) saved dishes")
-                        row("Profile", "person.crop.circle.fill", DN.green, "Name, mobile and sign-in")
+                        Button { store.showProfile = true } label: {
+                            row("Gift Cards", "gift.fill", .pink, "Balance \(aud(store.giftCardBalance)) · claim by code in Profile/Cart")
+                        }
+                        Button {
+                            store.lastMessage = store.isSignedIn
+                                ? "Share your referral code from Profile. Friend gets 100 pts, you get 200 pts after their first order."
+                                : "Sign in first to refer a friend. Friend 100 pts, you 200 pts."
+                            store.showProfile = true
+                        } label: { row("Refer a Friend", "person.2.fill", .purple, "Friend 100 pts, you 200 pts") }
+                        Button {
+                            store.lastMessage = "Cobblebank 4.2 from 582 Google reviews. Rate your order after checkout."
+                        } label: { row("Reviews", "star.fill", .orange, "Cobblebank 4.2 from 582 Google reviews") }
+                        Button { store.showFavourites = true } label: {
+                            row("Favourites", "heart.fill", .red, "\(store.favourites.count) saved dishes")
+                        }
+                        Button { store.showProfile = true } label: {
+                            row("Profile", "person.crop.circle.fill", DN.green, "Name, mobile and sign-in")
+                        }
                     }
                     .padding(15).dnCard()
-                    .onTapGesture { store.showProfile = true }
 
                     Text(store.firebaseConfigured ? "Firebase delhinightsapps connected. Pickup only. Stripe native, Apple sign-in and FCM pending." : "Firebase setup pending: add real GoogleService-Info.plist. Pickup only.")
                         .font(.caption2).foregroundStyle(DN.muted)

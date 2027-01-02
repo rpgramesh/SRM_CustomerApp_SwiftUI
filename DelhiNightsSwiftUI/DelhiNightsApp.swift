@@ -1,4 +1,5 @@
 import SwiftUI
+import GoogleSignIn
 
 @main
 struct DelhiNightsApp: App {
@@ -6,6 +7,9 @@ struct DelhiNightsApp: App {
     var body: some Scene {
         WindowGroup {
             RootView().environmentObject(store)
+                .onOpenURL { url in
+                    _ = GIDSignIn.sharedInstance.handle(url)
+                }
         }
     }
 }
@@ -197,9 +201,9 @@ struct ProfileView: View {
             socialButton(title: "Continue with Facebook", system: "f.circle.fill",
                          foreground: .white, background: Color(red: 0.09, green: 0.47, blue: 0.95),
                          border: Color(red: 0.09, green: 0.47, blue: 0.95)) {
-                localError = "Facebook setup pending: Meta app + Firebase Facebook provider are not configured yet. Use Google or email meanwhile."
+                Task { await store.signInWithFacebook() }
             }
-            Text("Facebook setup pending - not connected yet.")
+            Text("Facebook code is wired; it needs the Meta App ID + Firebase Facebook provider gate (see README).")
                 .font(.caption2).foregroundStyle(DN.muted)
             Button {
                 store.continueAsGuest()
@@ -303,6 +307,10 @@ struct ProfileView: View {
             }
             Divider()
             Label("Gift card balance \(aud(store.giftCardBalance))", systemImage: "gift.fill")
+            if store.isSignedIn {
+                Label("Referral: friend 100 pts, you 200 pts", systemImage: "person.2.fill")
+                    .font(.subheadline).foregroundStyle(DN.ink)
+            }
                 .font(.subheadline).foregroundStyle(DN.ink)
             Label("\(store.favourites.count) favourite dishes", systemImage: "heart.fill")
                 .font(.subheadline).foregroundStyle(DN.ink)
