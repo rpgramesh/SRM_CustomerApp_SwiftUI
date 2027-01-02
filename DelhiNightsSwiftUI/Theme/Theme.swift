@@ -10,7 +10,7 @@ enum DN {
     static let muted = Color(red: 0.42, green: 0.45, blue: 0.43)
     static let cardRadius: CGFloat = 20
     // Visible build marker: proves the parity build is the one running.
-    static let buildMarker = "AppIcon build 18"
+    static let buildMarker = "Bottom-nav build 19"
 }
 
 func aud(_ value: Double) -> String {
@@ -230,59 +230,125 @@ struct DNHeader: View {
     }
 }
 
-/// Flutter bottom bar: Menu / Offers / Home (DN logo) / Voice (gold mic) / Reorder / More.
+/// Floating pill bottom bar (build 19, Ramesh reference design): white pill
+/// rounded on all four corners floating over the cream page, selected tab
+/// raised in a dark-green circle with a white ring overlapping the pill top,
+/// unselected tabs as colourful rounded icon tiles. Slots unchanged:
+/// Menu / Offers / Home (DN logo) / Voice (gold mic) / Reorder / More.
 struct DNBottomBar: View {
     @EnvironmentObject var store: AppStore
+
+    private struct Slot {
+        let index: Int
+        let label: String
+        let system: String
+        let colors: [Color]
+    }
+
+    private var slots: [Slot] {
+        [
+            Slot(index: 0, label: "Menu", system: "square.grid.2x2.fill",
+                 colors: [Color(red: 0.16, green: 0.72, blue: 0.55), Color(red: 0.05, green: 0.48, blue: 0.38)]),
+            Slot(index: 1, label: "Offers", system: "tag.fill",
+                 colors: [Color(red: 0.98, green: 0.45, blue: 0.35), Color(red: 0.85, green: 0.20, blue: 0.30)]),
+            Slot(index: 2, label: "Home", system: "house.fill",
+                 colors: [DN.gold, Color(red: 0.72, green: 0.48, blue: 0.08)]),
+            Slot(index: 3, label: "Voice", system: "mic.fill",
+                 colors: [Color(red: 0.99, green: 0.72, blue: 0.20), DN.orange]),
+            Slot(index: 4, label: "Reorder", system: "arrow.counterclockwise",
+                 colors: [Color(red: 0.35, green: 0.55, blue: 0.95), Color(red: 0.20, green: 0.32, blue: 0.80)]),
+            Slot(index: 5, label: "More", system: "ellipsis",
+                 colors: [Color(red: 0.62, green: 0.42, blue: 0.95), Color(red: 0.42, green: 0.24, blue: 0.82)]),
+        ]
+    }
+
     var body: some View {
         HStack(alignment: .bottom, spacing: 0) {
-            item(0, "Menu", "square.grid.2x2.fill")
-            item(1, "Offers", "tag.fill")
-            Button { store.tab = 2 } label: {
-                VStack(spacing: 2) {
-                    Image("DNLogo").resizable().scaledToFit()
-                        .frame(width: 44, height: 44)
-                        .padding(3)
-                        .background(store.tab == 2 ? DN.green : .white,
-                                    in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 13).stroke(DN.gold, lineWidth: 1.5))
-                        .offset(y: -8)
-                    Text("Home").font(.caption2.bold())
-                        .foregroundStyle(store.tab == 2 ? DN.green : DN.muted)
-                        .offset(y: -6)
-                }
-                .frame(maxWidth: .infinity)
+            ForEach(slots, id: \.index) { slot in
+                item(slot)
             }
-            Button { store.tab = 3 } label: {
-                VStack(spacing: 2) {
-                    Image(systemName: "mic.fill")
-                        .font(.headline).foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                        .background(LinearGradient(colors: [DN.gold, .orange], startPoint: .top, endPoint: .bottom), in: Circle())
-                        .shadow(color: DN.gold.opacity(0.5), radius: 8, y: 4)
-                        .offset(y: -8)
-                    Text("Voice").font(.caption2.bold())
-                        .foregroundStyle(store.tab == 3 ? DN.green : DN.muted)
-                        .offset(y: -6)
-                }
-                .frame(maxWidth: .infinity)
-            }
-            item(4, "Reorder", "arrow.counterclockwise")
-            item(5, "More", "ellipsis")
         }
-        .padding(.horizontal, 6).padding(.top, 8).padding(.bottom, 4)
-        .background(.white)
-        .overlay(alignment: .top) { Rectangle().fill(DN.border).frame(height: 1) }
-        .shadow(color: .black.opacity(0.08), radius: 10, y: -4)
+        .padding(.horizontal, 8)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+        .background(.white, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).stroke(DN.border, lineWidth: 1))
+        .shadow(color: DN.green.opacity(0.18), radius: 16, y: 6)
+        .padding(.horizontal, 14)
+        .padding(.top, 22)
+        .padding(.bottom, 10)
+        .background(DN.cream)
     }
-    private func item(_ index: Int, _ label: String, _ system: String) -> some View {
-        Button { store.tab = index } label: {
+
+    private func badge(for index: Int) -> Int {
+        switch index {
+        case 4: return store.orders.filter { $0.status != .completed && $0.status != .cancelled }.count
+        case 5: return store.unreadNotifications
+        default: return 0
+        }
+    }
+
+    private func item(_ slot: Slot) -> some View {
+        let selected = store.tab == slot.index
+        return Button {
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.65)) { store.tab = slot.index }
+        } label: {
             VStack(spacing: 3) {
-                Image(systemName: system).font(.headline)
-                Text(label).font(.caption2.bold())
+                ZStack(alignment: .topTrailing) {
+                    if selected {
+                        // Raised dark circle with white ring, overlapping pill top.
+                        ZStack {
+                            Circle().fill(LinearGradient(colors: [DN.green, DN.deepGreen],
+                                                         startPoint: .top, endPoint: .bottom))
+                            icon(slot, selected: true)
+                        }
+                        .frame(width: 54, height: 54)
+                        .overlay(Circle().stroke(.white, lineWidth: 4))
+                        .shadow(color: DN.green.opacity(0.35), radius: 9, y: 5)
+                        .offset(y: -24)
+                    } else {
+                        // Colourful rounded icon tile.
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                .fill(LinearGradient(colors: slot.colors,
+                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                            icon(slot, selected: false)
+                        }
+                        .frame(width: 40, height: 40)
+                        .shadow(color: slot.colors.last!.opacity(0.35), radius: 6, y: 3)
+                    }
+                    if badge(for: slot.index) > 0 {
+                        Text("\(badge(for: slot.index))")
+                            .font(.system(size: 10, weight: .black)).foregroundStyle(.white)
+                            .padding(.horizontal, 5).padding(.vertical, 1)
+                            .background(.red, in: Capsule())
+                            .offset(x: 8, y: selected ? -30 : -7)
+                    }
+                }
+                .frame(height: 44)
+                Text(slot.label)
+                    .font(.caption2.bold())
+                    .foregroundStyle(selected ? DN.green : DN.muted)
+                    .lineLimit(1)
             }
-            .foregroundStyle(store.tab == index ? DN.green : DN.muted)
             .frame(maxWidth: .infinity)
-            .padding(.bottom, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func icon(_ slot: Slot, selected: Bool) -> some View {
+        if slot.index == 2 {
+            // Home keeps the exact DN logo, on white inside the raised circle.
+            Image("DNLogo").resizable().scaledToFit()
+                .frame(width: selected ? 38 : 30, height: selected ? 38 : 30)
+                .padding(selected ? 4 : 3)
+                .background(.white, in: Circle())
+        } else {
+            Image(systemName: slot.system)
+                .font(.system(size: selected ? 22 : 18, weight: .bold))
+                .foregroundStyle(.white)
         }
     }
 }
