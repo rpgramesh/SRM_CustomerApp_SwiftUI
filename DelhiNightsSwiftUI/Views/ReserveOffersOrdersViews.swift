@@ -108,19 +108,19 @@ struct ReserveView: View {
 
                 VStack(alignment: .leading, spacing: 11) {
                     HStack {
-                        Label("Pre-order Items (\(store.cartCount))", systemImage: "fork.knife")
+                        Label("Pre-order Items (\(store.reserveCartCount))", systemImage: "fork.knife")
                             .font(.headline).foregroundStyle(DN.green)
                         Spacer()
-                        Button("Browse Menu") { store.tab = 0 }
+                        Button("Browse Menu") { store.cartMode = .reserve; store.tab = 0 }
                             .font(.caption.bold()).foregroundStyle(.white)
                             .padding(.horizontal, 15).padding(.vertical, 9)
                             .background(DN.green, in: Capsule())
                     }
-                    if store.cart.isEmpty {
+                    if store.reserveCart.isEmpty {
                         Text("Add items, we keep them ready when you arrive.")
                             .font(.caption).foregroundStyle(DN.muted)
                     } else {
-                        ForEach(store.cart) { line in
+                        ForEach(store.reserveCart) { line in
                             HStack(spacing: 11) {
                                 ThumbImage(imageURL: line.item.imageURL, emoji: line.item.emoji)
                                 VStack(alignment: .leading, spacing: 2) {
@@ -128,19 +128,19 @@ struct ReserveView: View {
                                     Text(aud(line.total)).font(.caption).foregroundStyle(DN.muted)
                                 }
                                 Spacer()
-                                StepperControl(item: line.item)
+                                StepperControl(item: line.item, mode: .reserve)
                             }
                         }
                         Divider()
                         HStack {
                             Text("Items subtotal").font(.subheadline.bold())
                             Spacer()
-                            Text(aud(store.subtotal)).font(.subheadline.bold())
+                            Text(aud(store.reserveSubtotal)).font(.subheadline.bold())
                         }
                         HStack {
                             Text("Payable (GST included, pickup/table fee FREE)").font(.caption).foregroundStyle(DN.muted)
                             Spacer()
-                            Text(aud(store.total)).font(.headline).foregroundStyle(DN.green)
+                            Text(aud(store.reserveTotal)).font(.headline).foregroundStyle(DN.green)
                         }
                     }
                     TextField("Special Requests (Optional)", text: $specialRequests, axis: .vertical)
@@ -203,11 +203,11 @@ extension ReserveView {
             payNote = "Sign in from Profile first so the paid reservation reaches Admin."
             return
         }
-        guard !store.cart.isEmpty else {
+        guard !store.reserveCart.isEmpty else {
             payNote = "Add pre-order items first, or choose Pay at Counter."
             return
         }
-        let cents = Int((store.total * 100).rounded())
+        let cents = Int((store.reserveTotal * 100).rounded())
         if cents == 0 {
             confirmed = await store.reserveTable(
                 date: date, guests: guests, durationHours: duration, payment: payment,
@@ -279,7 +279,7 @@ struct OffersView: View {
                     .padding(16)
                     .background(DN.green, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 13) {
-                        ForEach(store.menu.filter(\.isSpecialOffer).isEmpty ? Array(store.menu.prefix(4)) : store.menu.filter(\.isSpecialOffer)) { item in DishCard(item: item) }
+                        ForEach(store.menu.filter(\.isSpecialOffer).isEmpty ? Array(store.menu.prefix(4)) : store.menu.filter(\.isSpecialOffer)) { item in DishCard(item: item, mode: .pickup) }
                     }
                     Text("Promo codes").font(.title3.bold())
                     ForEach(store.promos) { promo in
@@ -316,7 +316,7 @@ struct OffersView: View {
                                 store.add(MenuItem(id: "deal-\(deal.id)", name: deal.title,
                                                    detail: deal.detail, price: deal.price,
                                                    category: deal.kind, imageURL: deal.imageURL,
-                                                   emoji: deal.emoji))
+                                                   emoji: deal.emoji), mode: .pickup)
                                 store.showCart = true
                             } label: {
                                 Image(systemName: "plus").font(.headline.bold()).foregroundStyle(.white)
@@ -328,7 +328,7 @@ struct OffersView: View {
                     Text(store.usingSampleDeals ? "Sample deals - live special_deals need the Firestore rules publish, same as Flutter." : "Live deals from Admin.")
                     Text("Popular Dishes").font(.title3.bold())
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 13) {
-                        ForEach(store.menu.filter(\.isPopular).isEmpty ? Array(store.menu.prefix(4)) : store.menu.filter(\.isPopular)) { item in DishCard(item: item) }
+                        ForEach(store.menu.filter(\.isPopular).isEmpty ? Array(store.menu.prefix(4)) : store.menu.filter(\.isPopular)) { item in DishCard(item: item, mode: .pickup) }
                     }
                         .font(.caption).foregroundStyle(DN.muted)
                 }

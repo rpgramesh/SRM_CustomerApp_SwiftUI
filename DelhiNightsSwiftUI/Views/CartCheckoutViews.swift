@@ -103,12 +103,12 @@ struct CartView: View {
                     VStack(alignment: .trailing, spacing: 6) {
                         Text(aud(line.total)).font(.subheadline.bold())
                         HStack(spacing: 11) {
-                            Button { store.setQuantity(line.item, line.quantity - 1) } label: {
+                            Button { store.setQuantity(line.item, line.quantity - 1, mode: .pickup) } label: {
                                 Image(systemName: line.quantity == 1 ? "trash" : "minus")
                                     .foregroundStyle(line.quantity == 1 ? .red : DN.green)
                             }
                             Text("\(line.quantity)").font(.subheadline.bold())
-                            Button { store.add(line.item) } label: {
+                            Button { store.add(line.item, mode: .pickup) } label: {
                                 Image(systemName: "plus").foregroundStyle(DN.green)
                             }
                         }

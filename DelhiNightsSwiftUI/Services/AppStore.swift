@@ -6,6 +6,8 @@ import SwiftUI
 /// so pickup totals NEVER add a delivery fee or extra tax:
 /// total = subtotal - promo - rewards - gift card. GST is included in prices.
 @MainActor
+enum CartMode { case pickup, reserve }
+
 final class AppStore: ObservableObject {
     // Navigation (Flutter bottom bar: Menu / Offers / Home / Voice / Reorder / More)
     @Published var tab: Int = 2            // start on Home like Flutter
@@ -21,7 +23,13 @@ final class AppStore: ObservableObject {
     }
     @Published var menu: [MenuItem] = SampleData.menu
     @Published var usingSampleMenu = true
+    /// Pickup cart only. Header cart badge and Cart sheet use this.
     @Published var cart: [CartLine] = []
+    /// Reserve pre-order cart, completely separate from Pickup.
+    @Published var reserveCart: [CartLine] = []
+    /// Which cart Menu dish steppers edit. Reserve Browse Menu sets
+    /// .reserve; Pickup/Offers/Reorder/Voice use .pickup.
+    @Published var cartMode: CartMode = .pickup
     @Published var orders: [Order] = []
     @Published var favourites: Set<String> = []
     @Published var rewardPoints: Int = 886   // sample account, labelled in UI
@@ -128,11 +136,15 @@ final class AppStore: ObservableObject {
             self.usingSampleMenu = false
             // Live cart refresh: reprice from menu, remove sold-out lines.
             var removed: [String] = []
-            self.cart = self.cart.compactMap { line in
-                guard let fresh = items.first(where: { $0.id == line.item.id }) else { return line }
-                if !fresh.isAvailable { removed.append(fresh.name); return nil }
-                return CartLine(item: fresh, quantity: line.quantity)
+            func refreshed(_ lines: [CartLine]) -> [CartLine] {
+                lines.compactMap { line in
+                    guard let fresh = items.first(where: { $0.id == line.item.id }) else { return line }
+                    if !fresh.isAvailable { removed.append(fresh.name); return nil }
+                    return CartLine(item: fresh, quantity: line.quantity)
+                }
             }
+            self.cart = refreshed(self.cart)
+            self.reserveCart = refreshed(self.reserveCart)
             if !removed.isEmpty {
                 self.lastMessage = "Removed sold-out from cart: \(removed.joined(separator: ", "))"
                 self.saveLocal()
@@ -245,6 +257,12 @@ final class AppStore: ObservableObject {
         return ["All"] + Array(Set(menu.map(\.category))).sorted()
     }
     var cartCount: Int { cart.reduce(0) { $0 + $1.quantity } }
+    var pickupCartCount: Int { cartCount }
+    var reserveCartCount: Int { reserveCart.reduce(0) { $0 + $1.quantity } }
+    var reserveSubtotal: Double { reserveCart.reduce(0) { $0 + $1.total } }
+    /// Reserve payable: pre-order subtotal, GST included, no fee/tax.
+    /// Promo/rewards/gift discounts belong to Pickup checkout only.
+    var reserveTotal: Double { reserveSubtotal }
     var subtotal: Double { cart.reduce(0) { $0 + $1.total } }
     var promoDiscount: Double {
         guard let promo = appliedPromo, subtotal >= promo.minimum else { return 0 }
@@ -263,27 +281,36 @@ final class AppStore: ObservableObject {
     var total: Double { max(0, subtotal - promoDiscount - rewardsDiscount - giftDiscount) }
     var memberMoney: Double { Double(rewardPoints / 200) * 10.0 }
 
-    func quantity(of item: MenuItem) -> Int {
-        cart.first(where: { $0.item.id == item.id })?.quantity ?? 0
+    func quantity(of item: MenuItem, mode: CartMode? = nil) -> Int {
+        let lines = (mode ?? cartMode) == .reserve ? reserveCart : cart
+        return lines.first(where: { $0.item.id == item.id })?.quantity ?? 0
     }
 
-    func add(_ item: MenuItem) {
-        guard item.isAvailable else { lastMessage = "\(item.name) is sold out"; return }
-        if let i = cart.firstIndex(where: { $0.item.id == item.id }) {
-            cart[i].quantity += 1
-        } else {
-            cart.append(CartLine(item: item, quantity: 1))
+    func add(_ item: MenuItem, mode: CartMode? = nil) {
+        setQuantity(item, quantity(of: item, mode: mode) + 1, mode: mode)
+    }
+
+    func setQuantity(_ item: MenuItem, _ qty: Int, mode: CartMode? = nil) {
+        if qty > 0 && !item.isAvailable {
+            lastMessage = "\(item.name) is sold out"
+            return
         }
-        saveLocal()
-    }
-
-    func setQuantity(_ item: MenuItem, _ qty: Int) {
-        if qty <= 0 {
-            cart.removeAll(where: { $0.item.id == item.id })
-        } else if let i = cart.firstIndex(where: { $0.item.id == item.id }) {
-            cart[i].quantity = qty
+        if (mode ?? cartMode) == .reserve {
+            if qty <= 0 {
+                reserveCart.removeAll(where: { $0.item.id == item.id })
+            } else if let i = reserveCart.firstIndex(where: { $0.item.id == item.id }) {
+                reserveCart[i].quantity = qty
+            } else {
+                reserveCart.append(CartLine(item: item, quantity: qty))
+            }
         } else {
-            cart.append(CartLine(item: item, quantity: qty))
+            if qty <= 0 {
+                cart.removeAll(where: { $0.item.id == item.id })
+            } else if let i = cart.firstIndex(where: { $0.item.id == item.id }) {
+                cart[i].quantity = qty
+            } else {
+                cart.append(CartLine(item: item, quantity: qty))
+            }
         }
         saveLocal()
     }
@@ -426,7 +453,7 @@ final class AppStore: ObservableObject {
             lastMessage = "Selected tables seat \(capacity), less than \(guests) guests. Add another table."
             return false
         }
-        if payment == "Pay Now" && cart.isEmpty {
+        if payment == "Pay Now" && reserveCart.isEmpty {
             lastMessage = "Add pre-order items first, or choose Pay at Counter."
             return false
         }
@@ -459,10 +486,10 @@ final class AppStore: ObservableObject {
                 "totalCapacity": capacity,
                 "tableLockIds": chosen.map { lockId(table: $0.number, date: date) },
                 "specialRequests": specialRequests,
-                "promoCode": appliedPromo?.id ?? "",
-                "promoDiscount": promoDiscount,
-                "memberMoneyDiscount": rewardsDiscount,
-                "giftCardDiscount": giftDiscount,
+                "promoCode": "",
+                "promoDiscount": 0,
+                "memberMoneyDiscount": 0,
+                "giftCardDiscount": 0,
                 "date": fmt.string(from: date),
                 "time": timeFmt.string(from: date),
                 "reservationAt": date,
@@ -474,18 +501,18 @@ final class AppStore: ObservableObject {
                 "stripePaymentIntentId": stripePaymentIntentId ?? "",
                 "paymentIntentId": stripePaymentIntentId ?? "",
                 "status": "pending",
-                "items": cart.map { line -> [String: Any] in
+                "items": reserveCart.map { line -> [String: Any] in
                     ["name": line.item.name, "price": line.item.price, "quantity": line.quantity]
                 },
-                "itemsTotal": subtotal,
-                "payableTotal": total,
+                "itemsTotal": reserveSubtotal,
+                "payableTotal": reserveTotal,
                 "source": "ios_swiftui",
                 "createdAt": Date(),
                 "updatedAt": Date()
             ]
             do {
                 _ = try await firebase.placeReservation(data, id: reservationId)
-                cart = []; appliedPromo = nil; useRewards = false; saveLocal()
+                reserveCart = []; saveLocal()
                 return true
             }
             catch { lastMessage = "Reservation not sent: \(error.localizedDescription)"; return false }
@@ -494,6 +521,7 @@ final class AppStore: ObservableObject {
             lastMessage = "Sign in first so the reservation reaches Admin."
             return false
         }
+        reserveCart = []; saveLocal()
         return true // sample mode, labelled in UI
     }
 
@@ -534,11 +562,11 @@ final class AppStore: ObservableObject {
         var added = 0
         for (line, qty) in items where qty > 0 {
             if let item = menu.first(where: { $0.name == line.name }) {
-                setQuantity(item, quantity(of: item) + qty)
+                setQuantity(item, quantity(of: item, mode: .pickup) + qty, mode: .pickup)
                 added += qty
             }
         }
-        lastMessage = added > 0 ? "Added \(added) items to your cart" : "Those dishes are not on the current menu"
+        lastMessage = added > 0 ? "Added \(added) items to your pickup cart" : "Those dishes are not on the current menu"
     }
 
     func reorder(_ order: Order) {
@@ -548,6 +576,7 @@ final class AppStore: ObservableObject {
     // MARK: - Local persistence
     private struct Saved: Codable {
         var cart: [CartLineCodable]
+        var reserveCart: [CartLineCodable]?
         var orders: [Order]
         var favourites: [String]
         var rewardPoints: Int
@@ -558,6 +587,7 @@ final class AppStore: ObservableObject {
 
     private func saveLocal() {
         let saved = Saved(cart: cart.map { CartLineCodable(item: $0.item, quantity: $0.quantity) },
+                          reserveCart: reserveCart.map { CartLineCodable(item: $0.item, quantity: $0.quantity) },
                           orders: orders, favourites: Array(favourites),
                           rewardPoints: rewardPoints, name: customerName, mobile: customerMobile)
         if let data = try? JSONEncoder().encode(saved) {
@@ -569,6 +599,7 @@ final class AppStore: ObservableObject {
         guard let data = UserDefaults.standard.data(forKey: "dn_swiftui_state_v2"),
               let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return }
         cart = saved.cart.map { CartLine(item: $0.item, quantity: $0.quantity) }
+        reserveCart = (saved.reserveCart ?? []).map { CartLine(item: $0.item, quantity: $0.quantity) }
         orders = saved.orders
         favourites = Set(saved.favourites)
         rewardPoints = saved.rewardPoints

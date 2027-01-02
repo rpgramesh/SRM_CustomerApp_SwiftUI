@@ -89,7 +89,7 @@ final class VoiceAssistant: ObservableObject {
         }
         if text.contains("remove") || text.contains("delete") {
             if let line = store.cart.first(where: { text.contains($0.item.name.lowercased()) }) {
-                store.setQuantity(line.item, 0)
+                store.setQuantity(line.item, 0, mode: .pickup)
                 reply = "Removed \(line.item.name) from your cart."
             } else { reply = "That dish is not in your cart." }
             return
@@ -107,7 +107,7 @@ final class VoiceAssistant: ObservableObject {
             let words = ["one":1,"two":2,"three":3,"four":4,"five":5,"six":6]
             let qty = words.first(where: { text.contains($0.key) })?.value
                 ?? text.split(separator: " ").compactMap { Int($0) }.first ?? 1
-            store.setQuantity(item, store.quantity(of: item) + qty)
+            store.setQuantity(item, store.quantity(of: item, mode: .pickup) + qty, mode: .pickup)
             reply = "Added \(qty) × \(item.name). Say checkout when ready."
             return
         }

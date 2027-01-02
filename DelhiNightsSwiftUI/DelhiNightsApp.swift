@@ -343,7 +343,7 @@ struct FavouritesView: View {
                         .foregroundStyle(DN.muted).padding(.top, 40)
                 }
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
-                    ForEach(favs) { item in DishCard(item: item) }
+                    ForEach(favs) { item in DishCard(item: item, mode: .pickup) }
                 }
             }
             .padding(16).padding(.bottom, 24)

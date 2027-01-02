@@ -5,6 +5,7 @@ enum HomeMode { case home, menu }
 struct DishCard: View {
     @EnvironmentObject var store: AppStore
     let item: MenuItem
+    var mode: CartMode? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             ZStack(alignment: .topTrailing) {
@@ -32,7 +33,7 @@ struct DishCard: View {
                 HStack {
                     Text(aud(item.price)).font(.subheadline.bold()).foregroundStyle(DN.ink)
                     Spacer()
-                    StepperControl(item: item)
+                    StepperControl(item: item, mode: mode)
                 }
             }
             .padding(.horizontal, 11).padding(.bottom, 11)
@@ -50,10 +51,11 @@ struct DishCard: View {
 struct StepperControl: View {
     @EnvironmentObject var store: AppStore
     let item: MenuItem
+    var mode: CartMode? = nil
     var body: some View {
-        let qty = store.quantity(of: item)
+        let qty = store.quantity(of: item, mode: mode)
         if qty == 0 {
-            Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { store.add(item) } } label: {
+            Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { store.add(item, mode: mode) } } label: {
                 Image(systemName: "plus").font(.headline.bold()).foregroundStyle(.white)
                     .frame(width: 38, height: 38)
                     .background(DN.green, in: Circle())
@@ -62,9 +64,9 @@ struct StepperControl: View {
             .disabled(!item.isAvailable)
         } else {
             HStack(spacing: 12) {
-                Button { store.setQuantity(item, qty - 1) } label: { Image(systemName: "minus") }
+                Button { store.setQuantity(item, qty - 1, mode: mode) } label: { Image(systemName: "minus") }
                 Text("\(qty)").font(.subheadline.bold()).frame(minWidth: 16)
-                Button { store.add(item) } label: { Image(systemName: "plus") }
+                Button { store.add(item, mode: mode) } label: { Image(systemName: "plus") }
             }
             .font(.subheadline.bold()).foregroundStyle(.white)
             .padding(.horizontal, 13).padding(.vertical, 9)
@@ -152,6 +154,11 @@ struct HomeView: View {
     private var menuScroll: some View {
         ScrollView(.vertical, showsIndicators: true) {
             VStack(alignment: .leading, spacing: 15) {
+                if store.cartMode == .reserve {
+                    Label("Adding to Reserve pre-order (\(store.reserveCartCount)) - Pickup cart (\(store.pickupCartCount)) is separate", systemImage: "chair.fill")
+                        .font(.caption.bold()).foregroundStyle(DN.green)
+                        .padding(11).frame(maxWidth: .infinity, alignment: .leading).dnCard()
+                }
                 segmentBar
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
@@ -213,8 +220,8 @@ struct HomeView: View {
     private var segmentBar: some View {
         HStack(spacing: 0) {
             segmentItem("Menu", "fork.knife", badge: 0)
-            segmentItem("Reserve", "chair.fill", badge: store.selectedTables.count)
-            segmentItem("Pickup", "takeoutbag.and.cup.and.straw.fill", badge: store.cartCount)
+            segmentItem("Reserve", "chair.fill", badge: store.reserveCartCount, showBadge: true)
+            segmentItem("Pickup", "takeoutbag.and.cup.and.straw.fill", badge: store.pickupCartCount, showBadge: true)
             segmentItem("Offers", "gift.fill", badge: 0)
         }
         .padding(5)
@@ -222,8 +229,11 @@ struct HomeView: View {
         .overlay(Capsule().stroke(DN.border, lineWidth: 1))
     }
 
-    private func segmentItem(_ label: String, _ system: String, badge: Int) -> some View {
+    private func segmentItem(_ label: String, _ system: String, badge: Int, showBadge: Bool = false) -> some View {
         Button {
+            // Switching segments never moves items between carts.
+            if label == "Reserve" { store.cartMode = .reserve }
+            else if label == "Pickup" || label == "Offers" { store.cartMode = .pickup }
             withAnimation { segment = label }
         } label: {
             ZStack(alignment: .topTrailing) {
@@ -235,7 +245,7 @@ struct HomeView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 10)
                 .background(segment == label ? DN.green : .clear, in: Capsule())
-                if badge > 0 {
+                if showBadge || badge > 0 {
                     Text("\(badge)").font(.system(size: 10, weight: .black)).foregroundStyle(DN.green)
                         .padding(.horizontal, 5).padding(.vertical, 1)
                         .background(DN.gold, in: Capsule())
@@ -291,7 +301,7 @@ struct PickupView: View {
 
                     VStack(alignment: .leading, spacing: 11) {
                         HStack {
-                            Label("Order Items", systemImage: "fork.knife")
+                            Label("Order Items (\(store.pickupCartCount))", systemImage: "fork.knife")
                                 .font(.headline).foregroundStyle(DN.green)
                             Spacer()
                             Button("Browse Menu") { browseMenu() }
@@ -312,7 +322,7 @@ struct PickupView: View {
                                         Text(aud(line.total)).font(.caption).foregroundStyle(DN.muted)
                                     }
                                     Spacer()
-                                    StepperControl(item: line.item)
+                                    StepperControl(item: line.item, mode: .pickup)
                                 }
                             }
                             Divider()
@@ -330,7 +340,7 @@ struct PickupView: View {
                     Text("Popular for pickup").font(.title3.bold())
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 13) {
                         ForEach(store.menu.filter(\.isPopular).isEmpty ? Array(store.menu.prefix(4)) : Array(store.menu.filter(\.isPopular).prefix(4))) { item in
-                            DishCard(item: item)
+                            DishCard(item: item, mode: .pickup)
                         }
                     }
                 }
