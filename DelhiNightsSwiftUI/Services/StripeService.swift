@@ -1,4 +1,5 @@
 import Foundation
+import StripeCore
 import StripePaymentSheet
 
 /// Real Stripe integration, TEST mode only, through the existing shared

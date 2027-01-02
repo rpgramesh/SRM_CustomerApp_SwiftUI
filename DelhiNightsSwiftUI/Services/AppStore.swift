@@ -382,13 +382,14 @@ final class AppStore: ObservableObject {
                     : (paymentMethod == "Pay at Counter" ? "pay_at_counter" : "succeeded"),
                 "stripePaymentIntentId": stripePaymentIntentId ?? "",
                 "paymentIntentId": stripePaymentIntentId ?? "",
-                "paidAt": stripePaymentIntentId != nil ? Date() : NSNull(),
                 "orderTime": Date(),
                 "pickupTime": pickupTime,
                 "source": "ios_swiftui"
             ]
+            var orderData = data
+            if stripePaymentIntentId != nil { orderData["paidAt"] = Date() }
             do {
-                order.id = try await firebase.placeOrder(data, id: orderId)
+                order.id = try await firebase.placeOrder(orderData, id: orderId)
             } catch {
                 lastMessage = "Order not sent to Admin: \(error.localizedDescription)"
                 return nil
