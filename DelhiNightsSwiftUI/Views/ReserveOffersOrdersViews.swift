@@ -10,7 +10,7 @@ struct ReserveView: View {
     @State private var specialRequests = ""
     @State private var showQR = false
     var body: some View {
-        ScrollView {
+        DNScrollView {
             VStack(alignment: .leading, spacing: 15) {
                 ZStack(alignment: .bottomLeading) {
                     LinearGradient(colors: [DN.green, Color(red: 0.3, green: 0.18, blue: 0.05)],
@@ -184,7 +184,7 @@ struct OffersView: View {
     var body: some View {
         VStack(spacing: 0) {
             if !embedded { DNHeader(title: "Special Offers") }
-            ScrollView {
+            DNScrollView {
                 VStack(alignment: .leading, spacing: 15) {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
@@ -270,7 +270,7 @@ struct OrdersView: View {
     var body: some View {
         VStack(spacing: 0) {
             DNHeader(title: "Reorder")
-            ScrollView {
+            DNScrollView {
                 VStack(alignment: .leading, spacing: 15) {
                     if !store.isSignedIn {
                         Label(store.firebaseConfigured ? "Sign in to see your live Firestore orders." : "Sample order history until Firebase setup + sign-in.",

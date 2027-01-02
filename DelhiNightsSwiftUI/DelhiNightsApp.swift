@@ -83,7 +83,7 @@ struct ProfileView: View {
     @State private var busy = false
 
     var body: some View {
-        ScrollView {
+        DNScrollView {
             VStack(spacing: 16) {
                 hero
                 if let signedIn = store.signedInEmail {
@@ -323,7 +323,7 @@ struct FavouritesView: View {
     @EnvironmentObject var store: AppStore
     @Environment(\.dismiss) var dismiss
     var body: some View {
-        ScrollView {
+        DNScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 let favs = store.menu.filter { store.favourites.contains($0.id) }
                 if favs.isEmpty {

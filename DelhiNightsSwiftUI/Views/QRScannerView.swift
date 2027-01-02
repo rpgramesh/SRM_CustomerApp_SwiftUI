@@ -20,7 +20,7 @@ struct QRScannerView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            DNScrollView {
                 VStack(spacing: 16) {
                     if status == .authorized && hasCamera {
                         CameraPreview { code in handle(code) }

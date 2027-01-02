@@ -149,7 +149,7 @@ struct HomeView: View {
     }
 
     private var menuScroll: some View {
-        ScrollView {
+        DNScrollView {
             VStack(alignment: .leading, spacing: 15) {
                 segmentBar
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -251,7 +251,7 @@ struct PickupView: View {
     var browseMenu: () -> Void
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView {
+            DNScrollView {
                 VStack(alignment: .leading, spacing: 15) {
                     HStack(spacing: 13) {
                         Image(systemName: "storefront.fill").foregroundStyle(.white)

@@ -28,7 +28,7 @@ struct CartView: View {
             .background(DN.green)
             .overlay(alignment: .bottom) { Rectangle().fill(DN.gold).frame(height: 1.5) }
 
-            ScrollView {
+            DNScrollView {
                 VStack(alignment: .leading, spacing: 15) {
                     if store.storeSettings.loaded {
                         Label(store.storeClosedNow
@@ -267,7 +267,7 @@ struct PaymentView: View {
             .padding(14)
             .background(Color(red: 0.98, green: 0.93, blue: 0.89))
 
-            ScrollView {
+            DNScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     almostThere
                     HStack {
@@ -460,7 +460,7 @@ struct PaymentSuccessView: View {
     @State private var pop = false
 
     var body: some View {
-        ScrollView {
+        DNScrollView {
             VStack(spacing: 17) {
                 Image(systemName: "checkmark")
                     .font(.system(size: 52, weight: .black)).foregroundStyle(.white)

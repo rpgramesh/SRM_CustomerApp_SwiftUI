@@ -122,7 +122,7 @@ struct VoiceView: View {
     var body: some View {
         VStack(spacing: 0) {
             DNHeader(title: "Voice")
-            ScrollView {
+            DNScrollView {
             VStack(spacing: 24) {
             Spacer(minLength: 24)
             ZStack {
@@ -186,7 +186,7 @@ struct MoreView: View {
     var body: some View {
         VStack(spacing: 0) {
             DNHeader(title: "More")
-            ScrollView {
+            DNScrollView {
                 VStack(spacing: 13) {
                     card("Payment Details", "Cards, gift cards and payment options", "creditcard.fill", .yellow) {
                         store.showCart = true

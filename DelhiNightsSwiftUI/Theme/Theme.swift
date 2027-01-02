@@ -10,11 +10,28 @@ enum DN {
     static let muted = Color(red: 0.42, green: 0.45, blue: 0.43)
     static let cardRadius: CGFloat = 20
     // Visible build marker: proves the parity build is the one running.
-    static let buildMarker = "Compile-fix build 7"
+    static let buildMarker = "Scroll-fix build 8"
 }
 
 func aud(_ value: Double) -> String {
     String(format: "A$%.2f", value)
+}
+
+/// Every vertical page scrolls through this wrapper. GeometryReader gives
+/// ScrollView an exact viewport height; without it, a page VStack can size
+/// the ScrollView to its full content height, so there is nothing to scroll.
+struct DNScrollView<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        GeometryReader { geo in
+            ScrollView(.vertical, showsIndicators: true) {
+                content()
+                    .frame(minHeight: geo.size.height, alignment: .top)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .scrollBounceBehavior(.always)
+        }
+    }
 }
 
 /// 3D tilt that follows a drag, then springs back. Used on dish / offer cards.
@@ -25,14 +42,6 @@ struct Tilt3D: ViewModifier {
             .rotation3DEffect(.degrees(Double(tilt.height) / -6), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
             .rotation3DEffect(.degrees(Double(tilt.width) / 6), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
             .shadow(color: DN.green.opacity(0.18), radius: 14, x: tilt.width / 4, y: 10)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 18)
-                    .onChanged { v in
-                        tilt = CGSize(width: max(-36, min(36, v.translation.width)),
-                                      height: max(-36, min(36, v.translation.height)))
-                    }
-                    .onEnded { _ in withAnimation(.spring(response: 0.45, dampingFraction: 0.6)) { tilt = .zero } }
-            )
     }
 }
 
