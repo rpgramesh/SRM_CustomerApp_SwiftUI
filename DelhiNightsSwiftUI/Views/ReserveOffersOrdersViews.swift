@@ -14,22 +14,7 @@ struct ReserveView: View {
     @State private var pendingPaid: (reservationId: String, intentId: String)? = nil
     var body: some View {
         ScrollView(.vertical, showsIndicators: true) {
-            VStack(alignment: .leading, spacing: 15) {
-                ZStack(alignment: .bottomLeading) {
-                    LinearGradient(colors: [DN.green, Color(red: 0.3, green: 0.18, blue: 0.05)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
-                    Text("🍽️").font(.system(size: 84)).offset(x: 238, y: -16)
-                        .shadow(color: .black.opacity(0.4), radius: 14, y: 10)
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("Reserve a table").font(.title.bold()).foregroundStyle(.white)
-                        Text("Delhi Nights - \(store.branch.name) · Pre-order food, ready on arrival.")
-                            .font(.caption).foregroundStyle(DN.gold)
-                    }.padding(18)
-                }
-                .frame(height: 148)
-                .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
-                .tilt3D()
-
+            VStack(alignment: .leading, spacing: 12) {
                 if let table = store.selectedTable {
                     Label("Table \(table) selected from QR at \(store.branch.name)", systemImage: "qrcode.viewfinder")
                         .font(.subheadline.bold()).foregroundStyle(DN.green)
