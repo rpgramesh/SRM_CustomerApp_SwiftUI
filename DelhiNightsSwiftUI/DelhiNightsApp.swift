@@ -307,11 +307,11 @@ struct ProfileView: View {
             }
             Divider()
             Label("Gift card balance \(aud(store.giftCardBalance))", systemImage: "gift.fill")
+                .font(.subheadline).foregroundStyle(DN.ink)
             if store.isSignedIn {
                 Label("Referral: friend 100 pts, you 200 pts", systemImage: "person.2.fill")
                     .font(.subheadline).foregroundStyle(DN.ink)
             }
-                .font(.subheadline).foregroundStyle(DN.ink)
             Label("\(store.favourites.count) favourite dishes", systemImage: "heart.fill")
                 .font(.subheadline).foregroundStyle(DN.ink)
         }
