@@ -410,6 +410,7 @@ final class AppStore: ObservableObject {
                 "stripePaymentIntentId": stripePaymentIntentId ?? "",
                 "paymentIntentId": stripePaymentIntentId ?? "",
                 "orderTime": Date(),
+                "createdAt": Date(),
                 "pickupTime": pickupTime,
                 "source": "ios_swiftui"
             ]

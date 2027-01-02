@@ -10,7 +10,7 @@ enum DN {
     static let muted = Color(red: 0.42, green: 0.45, blue: 0.43)
     static let cardRadius: CGFloat = 20
     // Visible build marker: proves the parity build is the one running.
-    static let buildMarker = "White-pill-nav build 23"
+    static let buildMarker = "Admin-order build 24"
 }
 
 func aud(_ value: Double) -> String {
