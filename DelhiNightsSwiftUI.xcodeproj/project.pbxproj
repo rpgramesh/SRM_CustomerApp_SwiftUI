@@ -16,6 +16,7 @@
 		FB6959A60BD9E3325C8F165E /* ReserveOffersOrdersViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE3AD29044BE2ED4D87CE555 /* ReserveOffersOrdersViews.swift */; };
 		A84EC87BA964B92FE381B8F9 /* SplashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43444B2AFBF5AC8091F1C8ED /* SplashView.swift */; };
 		864E182E936D3C19BF93E064 /* VoiceMoreViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F252D454439844350BAA3E76 /* VoiceMoreViews.swift */; };
+		QR00000000000000000000B1 /* QRScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = QR00000000000000000000F1 /* QRScannerView.swift */; };
 		AA11BB22CC33DD44EE55FF66 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE55FF77 /* Assets.xcassets */; };
 		FB00000000000000000000B1 /* FirebaseService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB00000000000000000000F1 /* FirebaseService.swift */; };
 		FB00000000000000000000B2 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = FB00000000000000000000F2 /* GoogleService-Info.plist */; };
@@ -37,6 +38,7 @@
 		DE3AD29044BE2ED4D87CE555 /* ReserveOffersOrdersViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/ReserveOffersOrdersViews.swift"; sourceTree = "<group>"; };
 		43444B2AFBF5AC8091F1C8ED /* SplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/SplashView.swift"; sourceTree = "<group>"; };
 		F252D454439844350BAA3E76 /* VoiceMoreViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/VoiceMoreViews.swift"; sourceTree = "<group>"; };
+		QR00000000000000000000F1 /* QRScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/QRScannerView.swift"; sourceTree = "<group>"; };
 		AA11BB22CC33DD44EE55FF77 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
 		FB00000000000000000000F1 /* FirebaseService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Services/FirebaseService.swift"; sourceTree = "<group>"; };
 		FB00000000000000000000F2 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
@@ -79,6 +81,7 @@
 				DE3AD29044BE2ED4D87CE555 /* ReserveOffersOrdersViews.swift */,
 				43444B2AFBF5AC8091F1C8ED /* SplashView.swift */,
 				F252D454439844350BAA3E76 /* VoiceMoreViews.swift */,
+				QR00000000000000000000F1 /* QRScannerView.swift */,
 				FB00000000000000000000F1 /* FirebaseService.swift */,
 				FB00000000000000000000F2 /* GoogleService-Info.plist */,
 				FB00000000000000000000F3 /* Info.plist */,
@@ -166,6 +169,7 @@
 				FB6959A60BD9E3325C8F165E /* ReserveOffersOrdersViews.swift in Sources */,
 				A84EC87BA964B92FE381B8F9 /* SplashView.swift in Sources */,
 				864E182E936D3C19BF93E064 /* VoiceMoreViews.swift in Sources */,
+				QR00000000000000000000B1 /* QRScannerView.swift in Sources */,
 				FB00000000000000000000B1 /* FirebaseService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -232,11 +236,11 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DelhiNightsSwiftUI/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0.2;
+				MARKETING_VERSION = 1.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.delhinights.restaurantapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -256,11 +260,11 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DelhiNightsSwiftUI/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0.2;
+				MARKETING_VERSION = 1.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.delhinights.restaurantapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

@@ -25,6 +25,11 @@ struct ReserveView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
                 .tilt3D()
 
+                if let table = store.selectedTable {
+                    Label("Table \(table) selected from QR at \(store.branch.name)", systemImage: "qrcode.viewfinder")
+                        .font(.subheadline.bold()).foregroundStyle(DN.green)
+                        .padding(13).frame(maxWidth: .infinity, alignment: .leading).dnCard()
+                }
                 VStack(spacing: 14) {
                     DatePicker("Date and time", selection: $date, in: Date()...,
                                displayedComponents: [.date, .hourAndMinute])

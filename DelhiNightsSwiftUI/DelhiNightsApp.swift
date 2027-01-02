@@ -55,8 +55,8 @@ struct RootView: View {
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $store.showQR) {
-            QRInfoView().environmentObject(store)
-                .presentationDetents([.medium, .large])
+            QRScannerView().environmentObject(store)
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
         .alert("Delhi Nights", isPresented: Binding(
@@ -67,21 +67,6 @@ struct RootView: View {
         } message: {
             Text(store.lastMessage ?? "")
         }
-    }
-}
-
-struct QRInfoView: View {
-    @Environment(\.dismiss) var dismiss
-    var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "qrcode.viewfinder").font(.system(size: 72)).foregroundStyle(DN.green)
-            Text("Table QR").font(.title3.bold())
-            Text("Scan the QR code on your table to start a table order. Camera scanner wiring is pending - Reserve tab works meanwhile.")
-                .font(.subheadline).foregroundStyle(DN.muted).multilineTextAlignment(.center)
-            GoldButton(title: "Done") { dismiss() }
-        }
-        .padding(28)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

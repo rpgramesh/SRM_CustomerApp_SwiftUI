@@ -14,6 +14,7 @@ final class AppStore: ObservableObject {
     @Published var showProfile = false
     @Published var showFavourites = false
     @Published var showQR = false
+    @Published var selectedTable: Int? = UserDefaults.standard.object(forKey: "selected_table") as? Int
 
     @Published var branch: Branch {
         didSet { UserDefaults.standard.set(branch.id, forKey: "selected_branch_id") }
@@ -140,6 +141,18 @@ final class AppStore: ObservableObject {
         saveLocal()
     }
 
+    /// Table QR scanned/entered: remember table (+ branch if in QR),
+    /// go to Home so the customer can order for that table.
+    func applyTableQR(table: Int, branchId: String?) {
+        selectedTable = table
+        UserDefaults.standard.set(table, forKey: "selected_table")
+        if let branchId, let match = Branch.all.first(where: { $0.id == branchId }) {
+            branch = match
+        }
+        tab = 2
+        lastMessage = "Table \(table) at \(branch.name) selected. Add dishes, then checkout or reserve."
+    }
+
     func applyPromo(_ promo: Promo) {
         if subtotal < promo.minimum {
             lastMessage = "\(promo.id) needs a minimum order of \(aud(promo.minimum))"
@@ -177,6 +190,8 @@ final class AppStore: ObservableObject {
                 "customerPhone": customerMobile,
                 "customerAddress": "",
                 "branchId": branch.id,
+                "tableNumber": selectedTable ?? 0,
+                "tableNumbers": selectedTable.map { [$0] } ?? [],
                 "orderType": "pickup",
                 "items": cart.map { line -> [String: Any] in
                     ["name": line.item.name, "price": line.item.price,
@@ -231,6 +246,8 @@ final class AppStore: ObservableObject {
                 "customerEmail": signedInEmail ?? "",
                 "customerPhone": customerMobile,
                 "branchId": branch.id,
+                "tableNumber": selectedTable ?? 0,
+                "tableNumbers": selectedTable.map { [$0] } ?? [],
                 "date": fmt.string(from: date),
                 "time": timeFmt.string(from: date),
                 "reservationAt": date,

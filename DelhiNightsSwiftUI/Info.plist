@@ -37,6 +37,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Delhi Nights uses the camera to scan the QR code on your table.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Delhi Nights uses the microphone for voice ordering.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
