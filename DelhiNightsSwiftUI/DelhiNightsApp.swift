@@ -33,10 +33,10 @@ struct RootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 DNBottomBar()
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             if showSplash {
                 SplashView()
                     .transition(.opacity)
-                    .onTapGesture { withAnimation { showSplash = false } }
                     .task {
                         try? await Task.sleep(nanoseconds: 2_400_000_000)
                         withAnimation(.easeOut(duration: 0.5)) { showSplash = false }
@@ -83,7 +83,7 @@ struct ProfileView: View {
     @State private var busy = false
 
     var body: some View {
-        DNScrollView {
+        ScrollView(.vertical, showsIndicators: true) {
             VStack(spacing: 16) {
                 hero
                 if let signedIn = store.signedInEmail {
@@ -101,6 +101,7 @@ struct ProfileView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.visible)
+        .scrollBounceBehavior(.always)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DN.cream)
         .navigationTitle("Profile")
@@ -323,7 +324,7 @@ struct FavouritesView: View {
     @EnvironmentObject var store: AppStore
     @Environment(\.dismiss) var dismiss
     var body: some View {
-        DNScrollView {
+        ScrollView(.vertical, showsIndicators: true) {
             VStack(alignment: .leading, spacing: 14) {
                 let favs = store.menu.filter { store.favourites.contains($0.id) }
                 if favs.isEmpty {
@@ -338,6 +339,7 @@ struct FavouritesView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.visible)
+        .scrollBounceBehavior(.always)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DN.cream)
         .navigationTitle("Favourites")

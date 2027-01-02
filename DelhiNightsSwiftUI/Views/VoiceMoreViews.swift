@@ -122,7 +122,7 @@ struct VoiceView: View {
     var body: some View {
         VStack(spacing: 0) {
             DNHeader(title: "Voice")
-            DNScrollView {
+            ScrollView(.vertical, showsIndicators: true) {
             VStack(spacing: 24) {
             Spacer(minLength: 24)
             ZStack {
@@ -172,6 +172,7 @@ struct VoiceView: View {
             .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.visible)
+            .scrollBounceBehavior(.always)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(DN.cream)
@@ -186,7 +187,7 @@ struct MoreView: View {
     var body: some View {
         VStack(spacing: 0) {
             DNHeader(title: "More")
-            DNScrollView {
+            ScrollView(.vertical, showsIndicators: true) {
                 VStack(spacing: 13) {
                     card("Payment Details", "Cards, gift cards and payment options", "creditcard.fill", .yellow) {
                         store.showCart = true
@@ -250,6 +251,7 @@ struct MoreView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.visible)
+            .scrollBounceBehavior(.always)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(red: 0.99, green: 0.96, blue: 0.94))
         }

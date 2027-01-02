@@ -20,7 +20,7 @@ struct QRScannerView: View {
 
     var body: some View {
         NavigationStack {
-            DNScrollView {
+            ScrollView(.vertical, showsIndicators: true) {
                 VStack(spacing: 16) {
                     if status == .authorized && hasCamera {
                         CameraPreview { code in handle(code) }
@@ -92,6 +92,7 @@ struct QRScannerView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.visible)
+            .scrollBounceBehavior(.always)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(DN.cream)
             .navigationTitle("Table QR")

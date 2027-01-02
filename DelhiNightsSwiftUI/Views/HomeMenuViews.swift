@@ -139,6 +139,7 @@ struct HomeView: View {
                 menuScroll
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(DN.cream)
         .task {
             if let live = try? await FirestoreREST.fetchMenu(), !live.isEmpty {
@@ -149,7 +150,7 @@ struct HomeView: View {
     }
 
     private var menuScroll: some View {
-        DNScrollView {
+        ScrollView(.vertical, showsIndicators: true) {
             VStack(alignment: .leading, spacing: 15) {
                 segmentBar
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -197,12 +198,14 @@ struct HomeView: View {
                         ForEach(shown) { item in DishCard(item: item) }
                     }
                 }
+                ScrollTestFooter()
             }
             .padding(14)
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.visible)
+        .scrollBounceBehavior(.always)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -251,7 +254,7 @@ struct PickupView: View {
     var browseMenu: () -> Void
     var body: some View {
         VStack(spacing: 0) {
-            DNScrollView {
+            ScrollView(.vertical, showsIndicators: true) {
                 VStack(alignment: .leading, spacing: 15) {
                     HStack(spacing: 13) {
                         Image(systemName: "storefront.fill").foregroundStyle(.white)
@@ -335,6 +338,7 @@ struct PickupView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.visible)
+            .scrollBounceBehavior(.always)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(DN.cream)
             Button { if store.cartCount > 0 { store.showCart = true } else { browseMenu() } } label: {

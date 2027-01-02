@@ -10,27 +10,23 @@ enum DN {
     static let muted = Color(red: 0.42, green: 0.45, blue: 0.43)
     static let cardRadius: CGFloat = 20
     // Visible build marker: proves the parity build is the one running.
-    static let buildMarker = "Scroll-fix build 8"
+    static let buildMarker = "Native-scroll build 9"
 }
 
 func aud(_ value: Double) -> String {
     String(format: "A$%.2f", value)
 }
 
-/// Every vertical page scrolls through this wrapper. GeometryReader gives
-/// ScrollView an exact viewport height; without it, a page VStack can size
-/// the ScrollView to its full content height, so there is nothing to scroll.
-struct DNScrollView<Content: View>: View {
-    @ViewBuilder var content: () -> Content
+/// Visible end marker proving a page really scrolled to its bottom (build 9).
+struct ScrollTestFooter: View {
     var body: some View {
-        GeometryReader { geo in
-            ScrollView(.vertical, showsIndicators: true) {
-                content()
-                    .frame(minHeight: geo.size.height, alignment: .top)
-            }
-            .frame(width: geo.size.width, height: geo.size.height)
-            .scrollBounceBehavior(.always)
+        VStack(spacing: 6) {
+            Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(DN.green)
+            Text("Scroll test passed - bottom reached").font(.subheadline.bold()).foregroundStyle(DN.green)
+            Text(DN.buildMarker).font(.caption.bold()).foregroundStyle(DN.muted)
         }
+        .frame(maxWidth: .infinity).padding(.vertical, 22)
+        .background(DN.gold.opacity(0.16), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 

@@ -10,7 +10,7 @@ struct ReserveView: View {
     @State private var specialRequests = ""
     @State private var showQR = false
     var body: some View {
-        DNScrollView {
+        ScrollView(.vertical, showsIndicators: true) {
             VStack(alignment: .leading, spacing: 15) {
                 ZStack(alignment: .bottomLeading) {
                     LinearGradient(colors: [DN.green, Color(red: 0.3, green: 0.18, blue: 0.05)],
@@ -163,6 +163,7 @@ struct ReserveView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.visible)
+        .scrollBounceBehavior(.always)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DN.cream)
         .sheet(isPresented: $showQR) {
@@ -184,7 +185,7 @@ struct OffersView: View {
     var body: some View {
         VStack(spacing: 0) {
             if !embedded { DNHeader(title: "Special Offers") }
-            DNScrollView {
+            ScrollView(.vertical, showsIndicators: true) {
                 VStack(alignment: .leading, spacing: 15) {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
@@ -258,6 +259,7 @@ struct OffersView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.visible)
+        .scrollBounceBehavior(.always)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(DN.cream)
         }
@@ -270,7 +272,7 @@ struct OrdersView: View {
     var body: some View {
         VStack(spacing: 0) {
             DNHeader(title: "Reorder")
-            DNScrollView {
+            ScrollView(.vertical, showsIndicators: true) {
                 VStack(alignment: .leading, spacing: 15) {
                     if !store.isSignedIn {
                         Label(store.firebaseConfigured ? "Sign in to see your live Firestore orders." : "Sample order history until Firebase setup + sign-in.",
@@ -287,11 +289,13 @@ struct OrdersView: View {
                     ForEach(store.orders) { order in
                         ReorderCard(order: order)
                     }
+                    ScrollTestFooter()
                 }
                 .padding(14).padding(.bottom, 24)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.visible)
+        .scrollBounceBehavior(.always)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(DN.cream)
         }

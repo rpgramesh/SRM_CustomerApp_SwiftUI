@@ -28,7 +28,7 @@ struct CartView: View {
             .background(DN.green)
             .overlay(alignment: .bottom) { Rectangle().fill(DN.gold).frame(height: 1.5) }
 
-            DNScrollView {
+            ScrollView(.vertical, showsIndicators: true) {
                 VStack(alignment: .leading, spacing: 15) {
                     if store.storeSettings.loaded {
                         Label(store.storeClosedNow
@@ -57,6 +57,7 @@ struct CartView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.visible)
+            .scrollBounceBehavior(.always)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(DN.cream)
 
@@ -267,7 +268,7 @@ struct PaymentView: View {
             .padding(14)
             .background(Color(red: 0.98, green: 0.93, blue: 0.89))
 
-            DNScrollView {
+            ScrollView(.vertical, showsIndicators: true) {
                 VStack(alignment: .leading, spacing: 16) {
                     almostThere
                     HStack {
@@ -329,6 +330,7 @@ struct PaymentView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.visible)
+            .scrollBounceBehavior(.always)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(red: 0.99, green: 0.96, blue: 0.93))
 
@@ -460,7 +462,7 @@ struct PaymentSuccessView: View {
     @State private var pop = false
 
     var body: some View {
-        DNScrollView {
+        ScrollView(.vertical, showsIndicators: true) {
             VStack(spacing: 17) {
                 Image(systemName: "checkmark")
                     .font(.system(size: 52, weight: .black)).foregroundStyle(.white)
@@ -523,6 +525,7 @@ struct PaymentSuccessView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.visible)
+        .scrollBounceBehavior(.always)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.white)
         .onAppear { pop = true }
