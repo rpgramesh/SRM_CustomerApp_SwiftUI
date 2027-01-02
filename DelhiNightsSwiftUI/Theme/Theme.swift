@@ -10,7 +10,7 @@ enum DN {
     static let muted = Color(red: 0.42, green: 0.45, blue: 0.43)
     static let cardRadius: CGFloat = 20
     // Visible build marker: proves the parity build is the one running.
-    static let buildMarker = "Bottom-nav build 19"
+    static let buildMarker = "Rounded-nav build 20"
 }
 
 func aud(_ value: Double) -> String {
@@ -230,10 +230,12 @@ struct DNHeader: View {
     }
 }
 
-/// Floating pill bottom bar (build 19, Ramesh reference design): white pill
+/// Floating pill bottom bar (build 20, Ramesh reference design): white pill
 /// rounded on all four corners floating over the cream page, selected tab
-/// raised in a dark-green circle with a white ring overlapping the pill top,
-/// unselected tabs as colourful rounded icon tiles. Slots unchanged:
+/// raised as a larger rounded square (four curved corners, never a circle)
+/// with a white ring overlapping the pill top, unselected tabs as colourful
+/// rounded icon tiles. Home always shows the exact DN logo on dark green.
+/// Slots unchanged:
 /// Menu / Offers / Home (DN logo) / Voice (gold mic) / Reorder / More.
 struct DNBottomBar: View {
     @EnvironmentObject var store: AppStore
@@ -252,7 +254,7 @@ struct DNBottomBar: View {
             Slot(index: 1, label: "Offers", system: "tag.fill",
                  colors: [Color(red: 0.98, green: 0.45, blue: 0.35), Color(red: 0.85, green: 0.20, blue: 0.30)]),
             Slot(index: 2, label: "Home", system: "house.fill",
-                 colors: [DN.gold, Color(red: 0.72, green: 0.48, blue: 0.08)]),
+                 colors: [DN.green, DN.deepGreen]),
             Slot(index: 3, label: "Voice", system: "mic.fill",
                  colors: [Color(red: 0.99, green: 0.72, blue: 0.20), DN.orange]),
             Slot(index: 4, label: "Reorder", system: "arrow.counterclockwise",
@@ -296,15 +298,20 @@ struct DNBottomBar: View {
             VStack(spacing: 3) {
                 ZStack(alignment: .topTrailing) {
                     if selected {
-                        // Raised dark circle with white ring, overlapping pill top.
+                        // Raised rounded square (four curved corners, not a
+                        // circle) with white ring, overlapping pill top.
+                        // Home: exact DN logo on dark green, same as the
+                        // reference. Others keep their colourful tile colour.
                         ZStack {
-                            Circle().fill(LinearGradient(colors: [DN.green, DN.deepGreen],
-                                                         startPoint: .top, endPoint: .bottom))
+                            RoundedRectangle(cornerRadius: 17, style: .continuous)
+                                .fill(LinearGradient(colors: slot.colors,
+                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
                             icon(slot, selected: true)
                         }
                         .frame(width: 54, height: 54)
-                        .overlay(Circle().stroke(.white, lineWidth: 4))
-                        .shadow(color: DN.green.opacity(0.35), radius: 9, y: 5)
+                        .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous)
+                            .stroke(.white, lineWidth: 4))
+                        .shadow(color: slot.colors.last!.opacity(0.40), radius: 9, y: 5)
                         .offset(y: -24)
                     } else {
                         // Colourful rounded icon tile.
@@ -340,11 +347,10 @@ struct DNBottomBar: View {
     @ViewBuilder
     private func icon(_ slot: Slot, selected: Bool) -> some View {
         if slot.index == 2 {
-            // Home keeps the exact DN logo, on white inside the raised circle.
+            // Home keeps the exact DN logo directly on the dark-green
+            // rounded square, selected or not - no white circle behind it.
             Image("DNLogo").resizable().scaledToFit()
-                .frame(width: selected ? 38 : 30, height: selected ? 38 : 30)
-                .padding(selected ? 4 : 3)
-                .background(.white, in: Circle())
+                .frame(width: selected ? 42 : 32, height: selected ? 42 : 32)
         } else {
             Image(systemName: slot.system)
                 .font(.system(size: selected ? 22 : 18, weight: .bold))
