@@ -37,6 +37,7 @@ final class AppStore: ObservableObject {
     @Published var firebaseSetupProblem = ""
     @Published var signedInEmail: String? = nil
     @Published var signedInName: String = ""
+    @Published var isGuest: Bool = UserDefaults.standard.bool(forKey: "dn_guest_mode")
     var isSignedIn: Bool { signedInEmail != nil }
     private let firebase = FirebaseService.shared
 
@@ -51,6 +52,10 @@ final class AppStore: ObservableObject {
     private func startFirebase() {
         firebase.onUser = { [weak self] user in
             self?.signedInEmail = user?.email
+            if user != nil {
+                self?.isGuest = false
+                UserDefaults.standard.set(false, forKey: "dn_guest_mode")
+            }
             self?.signedInName = user?.displayName ?? ""
             if user == nil, self?.firebaseConfigured == true {
                 self?.orders = SampleData.sampleOrders()
@@ -85,6 +90,11 @@ final class AppStore: ObservableObject {
     func signInWithGoogle() async {
         do { try await firebase.signInWithGoogle(); lastMessage = "Signed in with Google" }
         catch { lastMessage = error.localizedDescription }
+    }
+    func continueAsGuest() {
+        isGuest = true
+        UserDefaults.standard.set(true, forKey: "dn_guest_mode")
+        lastMessage = "Continuing as guest. Sign in before checkout."
     }
     func signOut() {
         do { try firebase.signOut(); lastMessage = "Signed out" }
