@@ -38,7 +38,42 @@ final class AppStore: ObservableObject {
     @Published var usingSamplePromos = true
     @Published var deals: [SpecialDeal] = SampleData.deals
     @Published var usingSampleDeals = true
-    @Published var notifications: [String] = []
+    @Published var notifications: [AppNotification] = []
+    @Published var loyaltyHistory: [LoyaltyEntry] = []
+    @Published var giftCards: [GiftCardRecord] = []
+    @Published var referrals: [ReferralRecord] = []
+    @Published var reservations: [ReservationRecord] = []
+    @Published var promoUsage: [PromoUsage] = []
+    @Published var settingsPrefs: [String: Bool] = [
+        "push": UserDefaults.standard.object(forKey: "dn_pref_push") as? Bool ?? true,
+        "email": UserDefaults.standard.bool(forKey: "dn_pref_email"),
+        "orderUpdates": UserDefaults.standard.object(forKey: "dn_pref_orderUpdates") as? Bool ?? true,
+        "promos": UserDefaults.standard.bool(forKey: "dn_pref_promos")
+    ]
+    var unreadNotifications: Int { notifications.filter { !$0.isRead }.count }
+    var memberId: String {
+        guard let uid = FirebaseService.shared.currentUser?.uid else { return "DN-GUEST" }
+        return FirebaseService.memberId(uid: uid)
+    }
+    var redemptionCode: Int {
+        let hash = memberId.unicodeScalars.reduce(0) { ($0 * 31 + Int($1.value)) & 0x7fffffff }
+        return 1000 + hash % 9000
+    }
+    var activeOrder: Order? {
+        orders.first { $0.status != .completed && $0.status != .cancelled }
+    }
+    /// Used promos: user_promo_usage plus paid orders carrying a promo code.
+    var usedPromos: [PromoUsage] {
+        var byId: [String: PromoUsage] = [:]
+        for usage in promoUsage { byId[usage.id] = usage }
+        for order in orders where !order.promoCode.isEmpty
+            && ["succeeded", "paid"].contains(order.paymentStatus.lowercased())
+            && byId[order.id] == nil {
+            byId[order.id] = PromoUsage(id: order.id, code: order.promoCode,
+                usedAt: order.createdAt, discountAmount: 0, orderAmount: order.total)
+        }
+        return byId.values.sorted { ($0.usedAt ?? .distantPast) > ($1.usedAt ?? .distantPast) }
+    }
     @Published var selectedTables: Set<Int> = []
     @Published var pickupTime: Date = Date().addingTimeInterval(30 * 60)
     var storeClosedNow: Bool { storeSettings.closedNow }
@@ -122,7 +157,19 @@ final class AppStore: ObservableObject {
             self?.deals = deals; self?.usingSampleDeals = false
         }
         firebase.onGiftBalance = { [weak self] balance in self?.giftCardBalance = balance }
-        firebase.onNotifications = { [weak self] titles in self?.notifications = titles }
+        firebase.onNotifications = { [weak self] items in self?.notifications = items }
+        firebase.onLoyaltyHistory = { [weak self] items in self?.loyaltyHistory = items }
+        firebase.onGiftCards = { [weak self] cards in self?.giftCards = cards }
+        firebase.onReferrals = { [weak self] items in self?.referrals = items }
+        firebase.onReservations = { [weak self] items in self?.reservations = items }
+        firebase.onPromoUsage = { [weak self] items in self?.promoUsage = items }
+        firebase.onSettings = { [weak self] prefs in
+            guard let self else { return }
+            for (key, value) in prefs where self.settingsPrefs[key] != nil {
+                self.settingsPrefs[key] = value
+                UserDefaults.standard.set(value, forKey: "dn_pref_\(key)")
+            }
+        }
         firebase.onError = { [weak self] message in self?.lastMessage = message }
         firebase.start()
         firebaseConfigured = firebase.configured
@@ -139,6 +186,29 @@ final class AppStore: ObservableObject {
     }
     func signInWithFacebook() async {
         do { try await firebase.signInWithFacebook(); lastMessage = "Signed in with Facebook" }
+        catch { lastMessage = error.localizedDescription }
+    }
+    func setSetting(_ key: String, _ value: Bool) {
+        settingsPrefs[key] = value
+        UserDefaults.standard.set(value, forKey: "dn_pref_\(key)")
+        Task { await firebase.saveSettings(settingsPrefs) }
+    }
+    func markNotificationRead(_ item: AppNotification) {
+        if let i = notifications.firstIndex(where: { $0.id == item.id }) {
+            notifications[i].isRead = true
+        }
+        Task { await firebase.markNotificationRead(id: item.id) }
+    }
+    func ensureReferralCode() {
+        Task { await firebase.ensureReferralCode(name: customerName.isEmpty ? signedInName : customerName) }
+    }
+    func applyReferralCode(_ code: String) async {
+        do {
+            lastMessage = try await firebase.applyReferralCode(code, friendName: customerName.isEmpty ? signedInName : customerName)
+        } catch { lastMessage = error.localizedDescription }
+    }
+    func sendPasswordReset() async {
+        do { try await firebase.sendPasswordReset(); lastMessage = "Password reset email sent" }
         catch { lastMessage = error.localizedDescription }
     }
     func claimGiftCard(code: String) async {
@@ -160,7 +230,13 @@ final class AppStore: ObservableObject {
         lastMessage = "Continuing as guest. Sign in before checkout."
     }
     func signOut() {
-        do { try firebase.signOut(); lastMessage = "Signed out" }
+        do {
+            try firebase.signOut()
+            notifications = []; loyaltyHistory = []; giftCards = []
+            referrals = []; reservations = []; promoUsage = []
+            giftCardBalance = 0; appliedPromo = nil; useRewards = false
+            lastMessage = "Signed out"
+        }
         catch { lastMessage = error.localizedDescription }
     }
 

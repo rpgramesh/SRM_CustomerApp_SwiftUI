@@ -26,7 +26,7 @@ struct RootView: View {
                     case 1: OffersView()
                     case 3: VoiceView()
                     case 4: OrdersView()
-                    case 5: MoreView()
+                    case 5: NavigationStack { MoreView() }
                     default: HomeView(mode: .home)
                     }
                 }
@@ -88,6 +88,7 @@ struct ProfileView: View {
                 hero
                 if let signedIn = store.signedInEmail {
                     signedInCard(email: signedIn)
+                    ProfileHubGrid()
                 } else {
                     signInCard
                 }
@@ -307,14 +308,24 @@ struct ProfileView: View {
                 }
             }
             Divider()
-            Label("Gift card balance \(aud(store.giftCardBalance))", systemImage: "gift.fill")
-                .font(.subheadline).foregroundStyle(DN.ink)
-            if store.isSignedIn {
-                Label("Referral: friend 100 pts, you 200 pts", systemImage: "person.2.fill")
+            NavigationLink(destination: RewardsWalletPage()) {
+                Label("Open Rewards Wallet", systemImage: "wallet.pass.fill")
+                    .font(.subheadline.bold()).foregroundStyle(DN.green)
+            }
+            NavigationLink(destination: GiftCardsPage()) {
+                Label("Gift card balance \(aud(store.giftCardBalance))", systemImage: "gift.fill")
                     .font(.subheadline).foregroundStyle(DN.ink)
             }
-            Label("\(store.favourites.count) favourite dishes", systemImage: "heart.fill")
-                .font(.subheadline).foregroundStyle(DN.ink)
+            if store.isSignedIn {
+                NavigationLink(destination: ReferFriendPage()) {
+                    Label("Referral: friend 100 pts, you 200 pts", systemImage: "person.2.fill")
+                        .font(.subheadline).foregroundStyle(DN.ink)
+                }
+            }
+            NavigationLink(destination: FavouritesView()) {
+                Label("\(store.favourites.count) favourite dishes", systemImage: "heart.fill")
+                    .font(.subheadline).foregroundStyle(DN.ink)
+            }
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading).dnCard()
     }

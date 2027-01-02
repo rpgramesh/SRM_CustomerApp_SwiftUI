@@ -28,6 +28,13 @@ final class FirebaseService {
     private var giftListener: ListenerRegistration?
     private var locksListener: ListenerRegistration?
     private var notificationsListener: ListenerRegistration?
+    private var loyaltyListener: ListenerRegistration?
+    private var referralsListener: ListenerRegistration?
+    private var reservationsListener: ListenerRegistration?
+    private var promoUsageListener: ListenerRegistration?
+    private var ordersByUserListener: ListenerRegistration?
+    private var ordersByCustomer: [Order] = []
+    private var ordersByUser: [Order] = []
     var onUser: ((User?) -> Void)?
     var onMenu: (([MenuItem]) -> Void)?
     var onOrders: (([Order]) -> Void)?
@@ -39,7 +46,13 @@ final class FirebaseService {
     var onDeals: (([SpecialDeal]) -> Void)?
     var onGiftBalance: ((Double) -> Void)?
     var onLockedTables: ((Set<String>) -> Void)?
-    var onNotifications: (([String]) -> Void)?
+    var onNotifications: (([AppNotification]) -> Void)?
+    var onLoyaltyHistory: (([LoyaltyEntry]) -> Void)?
+    var onGiftCards: (([GiftCardRecord]) -> Void)?
+    var onReferrals: (([ReferralRecord]) -> Void)?
+    var onReservations: (([ReservationRecord]) -> Void)?
+    var onPromoUsage: (([PromoUsage]) -> Void)?
+    var onSettings: (([String: Bool]) -> Void)?
 
     private init() {}
 
@@ -71,6 +84,7 @@ final class FirebaseService {
                 self?.watchOrders(uid: user?.uid)
                 self?.watchGiftCards(uid: user?.uid)
                 self?.watchNotifications(uid: user?.uid)
+                self?.watchProfileData(uid: user?.uid)
                 if let user { await self?.loadProfile(uid: user.uid) }
             }
         }
@@ -130,8 +144,8 @@ final class FirebaseService {
                     let d = doc.data()
                     let code = (d["code"] as? String ?? "").uppercased()
                     guard !code.isEmpty else { return nil }
-                    if let until = (d["validUntil"] as? NSNumber)?.doubleValue,
-                       until > 0, Date(timeIntervalSince1970: until / 1000) < Date() { return nil }
+                    let expiry = Self.optionalDate(d["validUntil"] ?? d["expiryDate"] ?? d["expiresAt"])
+                    if let expiry, expiry < Date() { return nil }
                     let type = d["type"] as? String ?? "percentage"
                     let value = (d["value"] as? NSNumber)?.doubleValue ?? 0
                     let minimum = (d["minOrderAmount"] as? NSNumber)?.doubleValue ?? 0
@@ -142,7 +156,8 @@ final class FirebaseService {
                                  percentOff: type == "percentage" ? value : 0,
                                  minimum: minimum, note: note,
                                  fixedOff: type == "percentage" ? 0 : value,
-                                 maxDiscount: (d["maxDiscountAmount"] as? NSNumber)?.doubleValue ?? 0)
+                                 maxDiscount: (d["maxDiscountAmount"] as? NSNumber)?.doubleValue ?? 0,
+                                 validUntil: expiry)
                 }
                 if !promos.isEmpty { Task { @MainActor in self?.onPromos?(promos) } }
             }
@@ -171,31 +186,188 @@ final class FirebaseService {
     }
     private func watchGiftCards(uid: String?) {
         giftListener?.remove(); giftListener = nil
-        guard configured, let uid else { return }
+        guard configured, let uid else { onGiftCards?([]); onGiftBalance?(0); return }
         giftListener = Firestore.firestore().collection("gift_cards")
             .whereField("ownerId", isEqualTo: uid)
             .addSnapshotListener { [weak self] snap, _ in
-                let total = (snap?.documents ?? []).reduce(0.0) {
-                    $0 + max(0, ($1.data()["balance"] as? NSNumber)?.doubleValue ?? 0)
+                let cards = (snap?.documents ?? []).map { doc -> GiftCardRecord in
+                    let d = doc.data()
+                    return GiftCardRecord(id: doc.documentID,
+                        code: d["code"] as? String ?? doc.documentID,
+                        title: d["title"] as? String ?? "Delhi Nights Gift Card",
+                        balance: max(0, (d["balance"] as? NSNumber)?.doubleValue ?? 0),
+                        initialBalance: (d["initialBalance"] as? NSNumber)?.doubleValue ?? (d["balance"] as? NSNumber)?.doubleValue ?? 0,
+                        expiresAt: Self.optionalDate(d["expiresAt"] ?? d["expiryDate"]))
+                }.sorted { $0.balance > $1.balance }
+                Task { @MainActor in
+                    self?.onGiftCards?(cards)
+                    self?.onGiftBalance?(cards.reduce(0) { $0 + $1.balance })
                 }
-                Task { @MainActor in self?.onGiftBalance?(total) }
             }
     }
     private func watchNotifications(uid: String?) {
         notificationsListener?.remove(); notificationsListener = nil
-        guard configured, uid != nil else { return }
+        guard configured, let uid else { onNotifications?([]); return }
         notificationsListener = Firestore.firestore().collection("notifications")
             .whereField("audience", isEqualTo: "customer")
             .addSnapshotListener { [weak self] snap, _ in
-                let titles = (snap?.documents ?? []).compactMap { doc -> String? in
+                let items = (snap?.documents ?? []).compactMap { doc -> AppNotification? in
                     let d = doc.data()
                     if let owner = d["userId"] as? String, !owner.isEmpty, owner != uid { return nil }
                     let title = d["title"] as? String ?? ""
-                    let body = d["body"] as? String ?? d["message"] as? String ?? ""
-                    return title.isEmpty ? nil : (body.isEmpty ? title : "\(title) - \(body)")
-                }
-                Task { @MainActor in self?.onNotifications?(titles) }
+                    guard !title.isEmpty else { return nil }
+                    let readBy = d["readBy"] as? [String] ?? []
+                    return AppNotification(id: doc.documentID, title: title,
+                        body: d["body"] as? String ?? d["message"] as? String ?? "",
+                        type: d["type"] as? String ?? "",
+                        orderId: d["orderId"] as? String,
+                        isRead: readBy.contains(uid) || (d["isRead"] as? Bool ?? false),
+                        createdAt: Self.optionalDate(d["createdAt"] ?? d["sentAt"]))
+                }.sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
+                Task { @MainActor in self?.onNotifications?(items) }
             }
+    }
+
+    /// Loyalty history, referrals, reservations, promo usage (Flutter collections).
+    private func watchProfileData(uid: String?) {
+        loyaltyListener?.remove(); referralsListener?.remove()
+        reservationsListener?.remove(); promoUsageListener?.remove()
+        loyaltyListener = nil; referralsListener = nil
+        reservationsListener = nil; promoUsageListener = nil
+        guard configured, let uid else {
+            onLoyaltyHistory?([]); onReferrals?([]); onReservations?([]); onPromoUsage?([])
+            return
+        }
+        let db = Firestore.firestore()
+        loyaltyListener = db.collection("loyalty_points")
+            .whereField("userId", isEqualTo: uid)
+            .addSnapshotListener { [weak self] snap, _ in
+                let entries = (snap?.documents ?? []).map { doc -> LoyaltyEntry in
+                    let d = doc.data()
+                    return LoyaltyEntry(id: doc.documentID,
+                        points: (d["points"] as? NSNumber)?.intValue ?? 0,
+                        description: d["description"] as? String ?? "Points",
+                        source: d["source"] as? String ?? "",
+                        createdAt: Self.date(d["createdAt"]))
+                }.sorted { $0.createdAt > $1.createdAt }
+                Task { @MainActor in self?.onLoyaltyHistory?(entries) }
+            }
+        referralsListener = db.collection("referrals")
+            .whereField("referrerId", isEqualTo: uid)
+            .addSnapshotListener { [weak self] snap, _ in
+                let items = (snap?.documents ?? []).map { doc -> ReferralRecord in
+                    let d = doc.data()
+                    return ReferralRecord(id: doc.documentID,
+                        friendName: d["friendName"] as? String ?? "Friend",
+                        status: d["status"] as? String ?? "pending",
+                        createdAt: Self.optionalDate(d["createdAt"]))
+                }.sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
+                Task { @MainActor in self?.onReferrals?(items) }
+            }
+        reservationsListener = db.collection("reservations")
+            .whereField("userId", isEqualTo: uid)
+            .addSnapshotListener { [weak self] snap, _ in
+                let items = (snap?.documents ?? []).map { doc -> ReservationRecord in
+                    let d = doc.data()
+                    let tables = (d["tableNumbers"] as? [NSNumber])?.map(\.intValue)
+                        ?? ((d["tableNumber"] as? NSNumber).map { [$0.intValue] } ?? [])
+                    let rawItems = d["items"] as? [[String: Any]] ?? []
+                    return ReservationRecord(id: doc.documentID,
+                        status: d["status"] as? String ?? "pending",
+                        tableNumbers: tables,
+                        partySize: (d["partySize"] as? NSNumber)?.intValue ?? 0,
+                        dateText: d["date"] as? String ?? "",
+                        timeText: d["time"] as? String ?? "",
+                        durationMinutes: (d["durationMinutes"] as? NSNumber)?.intValue ?? 90,
+                        items: rawItems.map { raw in
+                            OrderItem(name: raw["name"] as? String ?? "Item",
+                                      price: (raw["price"] as? NSNumber)?.doubleValue ?? ((raw["total"] as? NSNumber)?.doubleValue ?? 0),
+                                      quantity: (raw["quantity"] as? NSNumber)?.intValue ?? 1,
+                                      imageURL: (raw["imageUrl"] as? String ?? raw["image"] as? String).flatMap { $0.isEmpty ? nil : $0 })
+                        },
+                        total: (d["payableTotal"] as? NSNumber)?.doubleValue ?? (d["itemsTotal"] as? NSNumber)?.doubleValue ?? 0,
+                        paymentMethod: d["paymentMethod"] as? String ?? "",
+                        paymentStatus: d["paymentStatus"] as? String ?? "",
+                        createdAt: Self.date(d["createdAt"] ?? d["reservationAt"]))
+                }.sorted { $0.createdAt > $1.createdAt }
+                Task { @MainActor in self?.onReservations?(items) }
+            }
+        promoUsageListener = db.collection("user_promo_usage")
+            .whereField("userId", isEqualTo: uid)
+            .addSnapshotListener { [weak self] snap, _ in
+                let items = (snap?.documents ?? []).map { doc -> PromoUsage in
+                    let d = doc.data()
+                    return PromoUsage(id: doc.documentID,
+                        code: d["promoCode"] as? String ?? d["code"] as? String ?? "",
+                        usedAt: Self.optionalDate(d["usedAt"] ?? d["createdAt"]),
+                        discountAmount: (d["discountAmount"] as? NSNumber)?.doubleValue ?? (d["discount"] as? NSNumber)?.doubleValue ?? 0,
+                        orderAmount: (d["orderAmount"] as? NSNumber)?.doubleValue ?? (d["totalAmount"] as? NSNumber)?.doubleValue ?? 0)
+                }.filter { !$0.code.isEmpty }
+                 .sorted { ($0.usedAt ?? .distantPast) > ($1.usedAt ?? .distantPast) }
+                Task { @MainActor in self?.onPromoUsage?(items) }
+            }
+    }
+
+    func markNotificationRead(id: String) async {
+        guard configured, let user = currentUser else { return }
+        try? await Firestore.firestore().collection("notifications").document(id)
+            .updateData(["readBy": FieldValue.arrayUnion([user.uid])])
+    }
+    func saveSettings(_ settings: [String: Bool]) async {
+        guard configured, let user = currentUser else { return }
+        try? await Firestore.firestore().collection("users").document(user.uid)
+            .setData(["settings": settings, "updatedAt": FieldValue.serverTimestamp()], merge: true)
+    }
+    func sendPasswordReset() async throws {
+        guard configured, let email = currentUser?.email, !email.isEmpty else {
+            throw NSError(domain: "DN", code: 16, userInfo: [NSLocalizedDescriptionKey: "Sign in with email first to reset the password."])
+        }
+        try await Auth.auth().sendPasswordReset(withEmail: email)
+    }
+    static func memberId(uid: String) -> String {
+        "DN" + String(uid.prefix(8)).uppercased()
+    }
+    /// Publish referral lookup (referral_codes/{code}), same as Flutter.
+    func ensureReferralCode(name: String) async {
+        guard configured, let user = currentUser else { return }
+        let code = Self.memberId(uid: user.uid)
+        try? await Firestore.firestore().collection("referral_codes").document(code).setData([
+            "code": code, "referrerId": user.uid,
+            "referrerName": name.isEmpty ? "Friend" : name,
+            "updatedAt": FieldValue.serverTimestamp()
+        ], merge: true)
+    }
+    func applyReferralCode(_ rawCode: String, friendName: String) async throws -> String {
+        guard configured, let user = currentUser else {
+            throw NSError(domain: "DN", code: 17, userInfo: [NSLocalizedDescriptionKey: "Sign in first to use a referral code."])
+        }
+        let code = rawCode.trimmingCharacters(in: .whitespaces).uppercased()
+        guard !code.isEmpty else {
+            throw NSError(domain: "DN", code: 18, userInfo: [NSLocalizedDescriptionKey: "Enter a referral code."])
+        }
+        guard code != Self.memberId(uid: user.uid) else {
+            throw NSError(domain: "DN", code: 19, userInfo: [NSLocalizedDescriptionKey: "You cannot use your own referral code."])
+        }
+        let db = Firestore.firestore()
+        let codeDoc = try await db.collection("referral_codes").document(code).getDocument()
+        guard codeDoc.exists, let referrerId = codeDoc.data()?["referrerId"] as? String, !referrerId.isEmpty else {
+            throw NSError(domain: "DN", code: 20, userInfo: [NSLocalizedDescriptionKey: "Referral code not found."])
+        }
+        let referralRef = db.collection("referrals").document(user.uid)
+        if try await referralRef.getDocument().exists {
+            throw NSError(domain: "DN", code: 21, userInfo: [NSLocalizedDescriptionKey: "Referral code already applied."])
+        }
+        try await referralRef.setData([
+            "referrerId": referrerId,
+            "referrerName": codeDoc.data()?["referrerName"] as? String ?? "Friend",
+            "friendId": user.uid,
+            "friendName": friendName.isEmpty ? "Customer" : friendName,
+            "friendEmail": user.email ?? "",
+            "code": code, "status": "pending",
+            "referrerClaimed": false, "friendClaimed": false,
+            "createdAt": FieldValue.serverTimestamp()
+        ])
+        return "Referral applied. You get 100 points after your first paid order."
     }
 
     /// Claim a gift card by code (rules: unowned card -> own uid only).
@@ -203,16 +375,24 @@ final class FirebaseService {
         guard configured, let user = currentUser else {
             throw NSError(domain: "DN", code: 7, userInfo: [NSLocalizedDescriptionKey: "Sign in first to claim a gift card."])
         }
-        let snap = try await Firestore.firestore().collection("gift_cards")
-            .whereField("code", isEqualTo: code.uppercased()).getDocuments()
-        guard let doc = snap.documents.first else {
-            throw NSError(domain: "DN", code: 8, userInfo: [NSLocalizedDescriptionKey: "Gift card code not found."])
+        let clean = code.trimmingCharacters(in: .whitespaces).uppercased()
+        guard !clean.isEmpty else {
+            throw NSError(domain: "DN", code: 8, userInfo: [NSLocalizedDescriptionKey: "Enter a gift card code."])
         }
-        let owner = doc.data()["ownerId"] as? String ?? ""
-        guard owner.isEmpty || owner == user.uid else {
-            throw NSError(domain: "DN", code: 9, userInfo: [NSLocalizedDescriptionKey: "That gift card belongs to another account."])
+        let col = Firestore.firestore().collection("gift_cards")
+        // Rules-shaped queries only: unclaimed card, or already own card.
+        let unclaimed = try await col.whereField("code", isEqualTo: clean)
+            .whereField("ownerId", isEqualTo: "").getDocuments()
+        if let doc = unclaimed.documents.first {
+            try await doc.reference.updateData(["ownerId": user.uid])
+            return
         }
-        try await doc.reference.updateData(["ownerId": user.uid])
+        let own = try await col.whereField("code", isEqualTo: clean)
+            .whereField("ownerId", isEqualTo: user.uid).getDocuments()
+        if !own.documents.isEmpty {
+            throw NSError(domain: "DN", code: 9, userInfo: [NSLocalizedDescriptionKey: "That gift card is already on your account."])
+        }
+        throw NSError(domain: "DN", code: 8, userInfo: [NSLocalizedDescriptionKey: "Gift card code not found, or already claimed by another account."])
     }
 
     /// Create table locks (Flutter lock id: yyyy-MM-dd_tableN_HHmm).
@@ -354,17 +534,49 @@ final class FirebaseService {
     // MARK: Orders (orders collection, customerId, same fields as Flutter)
     private func watchOrders(uid: String?) {
         ordersListener?.remove(); ordersListener = nil
+        ordersByUserListener?.remove(); ordersByUserListener = nil
+        ordersByCustomer = []; ordersByUser = []
         guard configured, let uid else { return }
+        func emit() {
+            var byId: [String: Order] = [:]
+            for order in ordersByCustomer + ordersByUser { byId[order.id] = order }
+            onOrders?(byId.values.sorted { $0.createdAt > $1.createdAt })
+        }
+        // Flutter writes customerId in SwiftUI and userId in some Flutter flows.
         ordersListener = Firestore.firestore().collection("orders")
             .whereField("customerId", isEqualTo: uid)
             .addSnapshotListener { [weak self] snap, error in
                 Task { @MainActor in
-                    if let error { self?.onError?("Orders load failed: \(error.localizedDescription)"); return }
-                    let orders = (snap?.documents ?? []).compactMap { Self.order(id: $0.documentID, data: $0.data()) }
-                        .sorted { $0.createdAt > $1.createdAt }
-                    self?.onOrders?(orders)
+                    guard let self else { return }
+                    if let error { self.onError?("Orders load failed: \(error.localizedDescription)"); return }
+                    self.ordersByCustomer = (snap?.documents ?? []).compactMap { Self.order(id: $0.documentID, data: $0.data()) }
+                    emit()
                 }
             }
+        ordersByUserListener = Firestore.firestore().collection("orders")
+            .whereField("userId", isEqualTo: uid)
+            .addSnapshotListener { [weak self] snap, _ in
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.ordersByUser = (snap?.documents ?? []).compactMap { Self.order(id: $0.documentID, data: $0.data()) }
+                    emit()
+                }
+            }
+    }
+    private static func optionalDate(_ value: Any?) -> Date? {
+        if value == nil { return nil }
+        if let ts = value as? Timestamp { return ts.dateValue() }
+        if let n = value as? NSNumber {
+            let v = n.doubleValue
+            guard v > 0 else { return nil }
+            return Date(timeIntervalSince1970: v > 10_000_000_000 ? v / 1000 : v)
+        }
+        if let s = value as? String {
+            if let d = ISO8601DateFormatter().date(from: s) { return d }
+            let fmt = DateFormatter(); fmt.dateFormat = "yyyy-MM-dd"
+            return fmt.date(from: s)
+        }
+        return nil
     }
     private static func date(_ value: Any?) -> Date {
         if let ts = value as? Timestamp { return ts.dateValue() }
@@ -397,7 +609,9 @@ final class FirebaseService {
                      status: status,
                      pickupTime: date(data["pickupTime"] ?? data["orderTime"]),
                      paymentMethod: data["paymentMethod"] as? String ?? "",
-                     createdAt: date(data["orderTime"] ?? data["createdAt"]))
+                     createdAt: date(data["orderTime"] ?? data["createdAt"]),
+                     paymentStatus: data["paymentStatus"] as? String ?? "",
+                     promoCode: data["promoCode"] as? String ?? "")
     }
 
     func placeOrder(_ data: [String: Any]) async throws -> String {
@@ -425,6 +639,9 @@ final class FirebaseService {
             mobile = d["mobile"] as? String ?? d["phone"] as? String ?? d["customerPhone"] as? String ?? ""
             points = (d["rewardPoints"] as? NSNumber)?.intValue
             favourites = d["favourites"] as? [String] ?? []
+            if let raw = d["settings"] as? [String: Any] {
+                onSettings?(raw.compactMapValues { $0 as? Bool })
+            }
         }
         if let doc = try? await db.collection("user_loyalty_data").document(uid).getDocument(), let d = doc.data(),
            let available = (d["availablePoints"] as? NSNumber)?.intValue {

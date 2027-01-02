@@ -40,6 +40,65 @@ struct Promo: Identifiable, Hashable {
     var note: String
     var fixedOff: Double = 0
     var maxDiscount: Double = 0
+    var validUntil: Date? = nil
+}
+
+struct LoyaltyEntry: Identifiable, Hashable {
+    let id: String
+    var points: Int
+    var description: String
+    var source: String
+    var createdAt: Date
+}
+
+struct GiftCardRecord: Identifiable, Hashable {
+    let id: String
+    var code: String
+    var title: String
+    var balance: Double
+    var initialBalance: Double
+    var expiresAt: Date?
+    var isUsed: Bool { balance <= 0 }
+}
+
+struct ReferralRecord: Identifiable, Hashable {
+    let id: String
+    var friendName: String
+    var status: String
+    var createdAt: Date?
+}
+
+struct ReservationRecord: Identifiable, Hashable {
+    let id: String
+    var status: String
+    var tableNumbers: [Int]
+    var partySize: Int
+    var dateText: String
+    var timeText: String
+    var durationMinutes: Int
+    var items: [OrderItem]
+    var total: Double
+    var paymentMethod: String
+    var paymentStatus: String
+    var createdAt: Date
+}
+
+struct AppNotification: Identifiable, Hashable {
+    let id: String
+    var title: String
+    var body: String
+    var type: String
+    var orderId: String?
+    var isRead: Bool
+    var createdAt: Date?
+}
+
+struct PromoUsage: Identifiable, Hashable {
+    let id: String
+    var code: String
+    var usedAt: Date?
+    var discountAmount: Double
+    var orderAmount: Double
 }
 
 enum OrderStatus: String, Codable, CaseIterable {
@@ -75,6 +134,8 @@ struct Order: Identifiable, Codable {
     var pickupTime: Date
     var paymentMethod: String
     var createdAt: Date
+    var paymentStatus: String = ""
+    var promoCode: String = ""
 }
 
 struct OrderItem: Codable, Hashable {
@@ -200,8 +261,8 @@ enum SampleData {
         MenuItem(id: "samosa", name: "Punjabi Samosa (2)", detail: "Potato pea, tamarind chutney", price: 9.90, category: "Snacks", emoji: "🥟")
     ]
     static let promos: [Promo] = [
-        Promo(id: "DEEPAVALI101", title: "DEEPAVALI OFFER", percentOff: 10, minimum: 1, note: "10% off · Minimum order A$1.00 · 1x per customer"),
-        Promo(id: "PONGAL101", title: "PONGAL101", percentOff: 50, minimum: 2, note: "50% off · Minimum order A$2.00 · 1x per customer")
+        Promo(id: "DEEPAVALI101", title: "DEEPAVALI OFFER", percentOff: 10, minimum: 1, note: "10% off · Minimum order A$1.00 · 1x per customer", validUntil: Date().addingTimeInterval(13 * 24 * 3600)),
+        Promo(id: "PONGAL101", title: "PONGAL101", percentOff: 50, minimum: 2, note: "50% off · Minimum order A$2.00 · 1x per customer", validUntil: Date().addingTimeInterval(15 * 24 * 3600))
     ]
     static let deals: [SpecialDeal] = [
         SpecialDeal(id: "sample-party", title: "Party Pack (10-12 people)", detail: "Curries, biryani, naan and dessert tray", price: 299.00, kind: "Party", emoji: "🎉"),

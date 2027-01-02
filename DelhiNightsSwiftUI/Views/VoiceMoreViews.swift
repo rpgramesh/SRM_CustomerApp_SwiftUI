@@ -192,19 +192,11 @@ struct MoreView: View {
                     card("Payment Details", "Cards, gift cards and payment options", "creditcard.fill", .yellow) {
                         store.showCart = true
                     }
-                    card("My Orders", "Pickup orders and table reservations", "bag.fill", .pink) {
-                        store.tab = 4
-                    }
-                    card("Notifications", store.notifications.isEmpty ? "Order updates, offers and rewards" : "\(store.notifications.count) updates", "bell.fill", .yellow) {
-                        store.lastMessage = store.notifications.isEmpty
-                            ? (store.isSignedIn ? "No notifications yet." : "Sign in to see your notifications.")
-                            : store.notifications.prefix(5).joined(separator: "\n")
-                    }
-                    card("Inbox", "Messages from Delhi Nights", "envelope.fill", .blue) {
-                        store.lastMessage = store.notifications.isEmpty
-                            ? "No messages yet. Order and offer updates will show here."
-                            : store.notifications.prefix(5).joined(separator: "\n")
-                    }
+                    navCard("My Orders", "Pickup orders and table reservations", "bag.fill", .pink) { OrderHistoryPage() }
+                    navCard("Notifications", store.notifications.isEmpty ? "Order updates, offers and rewards" : "\(store.unreadNotifications) unread · \(store.notifications.count) updates", "bell.fill", .yellow) { NotificationsPage() }
+                    navCard("Inbox", "Messages from Delhi Nights", "envelope.fill", .blue) { NotificationsPage() }
+                    navCard("Track Order", store.activeOrder.map { "Order #\($0.id) · \($0.status.label)" } ?? "Live pickup status", "location.circle.fill", .green) { TrackOrderPage() }
+                    navCard("Settings", "Notifications, privacy and account", "gearshape.fill", .gray) { SettingsPage() }
                     card("About Us", "Delhi Nights story and store details", "info.circle.fill", .blue) {
                         store.lastMessage = "Delhi Nights - \(store.branch.name)\n\(store.branch.address)\n\(store.storeSettings.statusText)\nPickup only."
                     }
@@ -222,15 +214,18 @@ struct MoreView: View {
                             }
                         }
                         Divider()
-                        Button { store.showProfile = true } label: {
-                            row("Gift Cards", "gift.fill", .pink, "Balance \(aud(store.giftCardBalance)) · claim by code in Profile/Cart")
+                        NavigationLink(destination: RewardsWalletPage()) {
+                            row("Rewards Wallet", "star.fill", .orange, "\(store.rewardPoints) points · history and barcode")
                         }
-                        Button {
-                            store.lastMessage = store.isSignedIn
-                                ? "Share your referral code from Profile. Friend gets 100 pts, you get 200 pts after their first order."
-                                : "Sign in first to refer a friend. Friend 100 pts, you 200 pts."
-                            store.showProfile = true
-                        } label: { row("Refer a Friend", "person.2.fill", .purple, "Friend 100 pts, you 200 pts") }
+                        NavigationLink(destination: PromoCodesPage()) {
+                            row("Promo Codes", "tag.fill", .orange, "Available and used codes")
+                        }
+                        NavigationLink(destination: GiftCardsPage()) {
+                            row("Gift Cards", "gift.fill", .pink, "Balance \(aud(store.giftCardBalance)) · add or buy")
+                        }
+                        NavigationLink(destination: ReferFriendPage()) {
+                            row("Refer a Friend", "person.2.fill", .purple, "Friend 100 pts, you 200 pts")
+                        }
                         Button {
                             store.lastMessage = "Cobblebank 4.2 from 582 Google reviews. Rate your order after checkout."
                         } label: { row("Reviews", "star.fill", .orange, "Cobblebank 4.2 from 582 Google reviews") }
@@ -255,6 +250,26 @@ struct MoreView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(red: 0.99, green: 0.96, blue: 0.94))
         }
+    }
+    private func navCard<Destination: View>(_ title: String, _ detail: String, _ system: String, _ tint: Color,
+                                            @ViewBuilder destination: () -> Destination) -> some View {
+        NavigationLink(destination: destination()) {
+            HStack(spacing: 15) {
+                Image(systemName: system).font(.title3).foregroundStyle(tint)
+                    .frame(width: 58, height: 58)
+                    .background(DN.green, in: Circle())
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.headline).foregroundStyle(DN.ink)
+                    Text(detail).font(.caption).foregroundStyle(DN.muted).lineLimit(1)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(DN.orange)
+            }
+            .padding(15)
+            .background(.white, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+            .shadow(color: .black.opacity(0.05), radius: 9, y: 5)
+        }
+        .buttonStyle(.plain)
     }
     private func card(_ title: String, _ detail: String, _ system: String, _ tint: Color,
                       action: @escaping () -> Void) -> some View {

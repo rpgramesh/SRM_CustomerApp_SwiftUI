@@ -151,3 +151,11 @@ Marker in branch bar: "All-function build 6".
   has no camera, manual table entry is the test path there.
 - Payment honest: Pay at Counter is live to Admin. Card is Stripe
   TEST only, labelled, no live money, native Stripe SDK pending.
+
+## Profile build 10 (2 Jan 2027)
+Profile hub + all profile pages: Rewards Wallet with barcode/history,
+Promo Codes Available/Used, Refer a Friend, Gift Cards My/Buy (buy
+gated on Stripe native test + server verification), Order History with
+reservations, Track Order pickup timeline (no delivery), Notifications
+with unread/mark-read, Settings with saved toggles, Favourites, logout.
+Branch bar marker: "Profile build 10".

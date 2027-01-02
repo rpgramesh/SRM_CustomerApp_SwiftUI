@@ -55,3 +55,20 @@ notifications, review submit, Facebook OAuth code (Meta/Firebase
 gate), QR camera (real iPhone; Simulator manual entry).
 Still pending: Stripe native test/saved cards, Apple sign-in, FCM,
 special_deals rules publish, Facebook Meta app gate, TestFlight.
+
+## 2 Jan 2027 Profile build 10 update
+Profile hub grids (My Profile / Order History / Track Order /
+Notifications / Settings / Favorites + Loyalty / Promo / Refer / Gift /
+Order history / Track) with live pages: Rewards Wallet (member code,
+barcode, redemption code, loyalty_points history), Promo Codes
+Available/Used (promo_codes + user_promo_usage/paid orders, copy/apply),
+Refer a Friend (referral_codes publish + referrals apply/history),
+Gift Cards My/Buy tabs (live gift_cards, add-by-code; buying gated on
+Stripe native test + server verification, no fake card), Order History
+(orders customerId+userId, reservations), Track Order pickup timeline
+(Placed/Confirmed/Preparing/Ready for pickup/Picked up, no delivery),
+Notifications (live, unread, mark read, settings filter), Settings
+(users.settings toggles, privacy/terms, password reset, sign out),
+Favourites. Marker "Profile build 10", v1.0.9 (10).
+Still pending: Stripe native/saved cards + gift-card buy, Apple sign-in,
+Facebook Meta gate, FCM/APNs, special_deals rules publish, TestFlight.
