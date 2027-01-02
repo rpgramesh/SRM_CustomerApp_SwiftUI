@@ -10,7 +10,7 @@ enum DN {
     static let muted = Color(red: 0.42, green: 0.45, blue: 0.43)
     static let cardRadius: CGFloat = 20
     // Visible build marker: proves the parity build is the one running.
-    static let buildMarker = "Transparent-nav build 21"
+    static let buildMarker = "Cream-root build 22"
 }
 
 func aud(_ value: Double) -> String {
@@ -230,7 +230,7 @@ struct DNHeader: View {
     }
 }
 
-/// Transparent bottom bar (build 21): no white pill background, border or
+/// Cream bottom bar (build 22): no white pill background, border or
 /// shadow - icons and labels sit directly on the cream page. Selected tab
 /// raised as a larger rounded square (four curved corners, never a circle)
 /// with a gold ring, unselected tabs as colourful rounded icon tiles.
@@ -273,6 +273,7 @@ struct DNBottomBar: View {
         .padding(.horizontal, 14)
         .padding(.top, 26)
         .padding(.bottom, 10)
+        .background(DN.cream)
     }
 
     private func badge(for index: Int) -> Int {

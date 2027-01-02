@@ -19,6 +19,9 @@ struct RootView: View {
     @State private var showSplash = true
     var body: some View {
         ZStack {
+            // Cream through every safe area, including below the bottom
+            // bar - the window's default white must never show as a strip.
+            DN.cream.ignoresSafeArea()
             VStack(spacing: 0) {
                 Group {
                     switch store.tab {
@@ -34,6 +37,7 @@ struct RootView: View {
                 DNBottomBar()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(DN.cream)
             if showSplash {
                 SplashView()
                     .transition(.opacity)
