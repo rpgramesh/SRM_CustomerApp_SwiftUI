@@ -248,6 +248,12 @@ struct PaymentView: View {
     @State private var pickup = Date().addingTimeInterval(30 * 60)
     @StateObject private var checkout = StripeCheckout()
     @State private var savedCards: [SavedCardRecord] = []
+    /// Selected saved card id; nil means use a new card in the sheet.
+    @State private var selectedCardId: String? = nil
+    @State private var payingSaved = false
+    private var selectedCard: SavedCardRecord? {
+        savedCards.first { $0.id == selectedCardId }
+    }
     @State private var payNote = ""
     /// Paid + verified, but the Firestore order write failed: retry
     /// sending the order without paying again.
@@ -327,20 +333,21 @@ struct PaymentView: View {
                         Spacer()
                         Text("STRIPE").font(.caption.bold()).foregroundStyle(DN.muted)
                     }
-                    methodRow(id: "card", label: "Card / saved card (Stripe test)", system: "creditcard.fill")
-                    methodRow(id: "counter", label: "Pay at Counter", system: "banknote.fill")
-                    if method == "card" && !savedCards.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Saved cards").font(.caption.bold()).foregroundStyle(DN.green)
-                            ForEach(savedCards) { card in
-                                Label(card.label, systemImage: "creditcard.fill")
-                                    .font(.caption).foregroundStyle(DN.ink)
+                    methodRow(id: "card", label: "Card (Stripe test)", system: "creditcard.fill")
+                    if method == "card" {
+                        VStack(alignment: .leading, spacing: 9) {
+                            if savedCards.isEmpty {
+                                Text("No saved cards yet. Pay with a new card below and save it for next time.")
+                                    .font(.caption).foregroundStyle(DN.muted)
                             }
-                            Text("Choose a saved card, or save a new card, inside the Stripe sheet.")
-                                .font(.caption2).foregroundStyle(DN.muted)
+                            ForEach(savedCards) { card in
+                                savedCardRow(card)
+                            }
+                            newCardRow
                         }
                         .padding(13).frame(maxWidth: .infinity, alignment: .leading).dnCard()
                     }
+                    methodRow(id: "counter", label: "Pay at Counter", system: "banknote.fill")
                     Text(store.isSignedIn
                          ? "Real Stripe test payment via the Delhi Nights payment server. The server verifies the payment before the order is sent to Admin as paid. Test card 4000 0003 6000 0006 (AU), any future expiry/CVC. No live money."
                          : "Sign in from Profile first so the order reaches Admin.")
@@ -369,8 +376,11 @@ struct PaymentView: View {
                 Task { await payOrPlace() }
             } label: {
                 HStack {
-                    Label(checkout.busy ? "Opening Stripe..."
-                          : (method == "card" ? "Pay with Stripe (test)" : "Place pickup order"),
+                    Label(checkout.busy || payingSaved ? "Processing payment..."
+                          : (method == "card"
+                             ? (selectedCard.map { "Pay \($0.brand.capitalized) ···· \($0.last4)" }
+                                ?? "Pay with new card (Stripe test)")
+                             : "Place pickup order"),
                           systemImage: "lock.fill").fontWeight(.bold)
                     Spacer()
                     Text(aud(store.total)).fontWeight(.black)
@@ -379,7 +389,7 @@ struct PaymentView: View {
                 .padding(.horizontal, 20).padding(.vertical, 17)
                 .background(DN.brown, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
             }
-            .disabled(store.cart.isEmpty || checkout.busy || pendingPaid != nil)
+            .disabled(store.cart.isEmpty || checkout.busy || payingSaved || pendingPaid != nil)
             .padding(14)
             .background(.white)
         }
@@ -388,6 +398,9 @@ struct PaymentView: View {
         .task {
             if store.isSignedIn {
                 savedCards = (try? await StripeService.shared.savedCards()) ?? []
+                // Default card selected first, like Flutter checkout.
+                selectedCardId = savedCards.first(where: \.isDefault)?.id
+                    ?? savedCards.first?.id
             }
         }
         .sheet(item: $placed) { order in
@@ -420,6 +433,21 @@ struct PaymentView: View {
             return
         }
         let orderId = FirestoreDocId.make()
+        if let card = selectedCard {
+            payingSaved = true
+            defer { payingSaved = false }
+            do {
+                let data = try await StripeService.shared.payWithSavedCard(
+                    cardId: card.id, amountCents: cents, orderId: orderId,
+                    branchId: store.branch.id,
+                    email: store.signedInEmail ?? "",
+                    name: store.customerName.isEmpty ? store.signedInName : store.customerName)
+                await verifyAndSend(data, orderId: orderId)
+            } catch {
+                payNote = error.localizedDescription
+            }
+            return
+        }
         checkout.onMessage = { payNote = $0 }
         checkout.onCompleted = { data in
             Task { await verifyAndSend(data, orderId: orderId) }
@@ -526,6 +554,62 @@ struct PaymentView: View {
             Spacer()
             Text(value).font(.subheadline.bold())
         }
+    }
+
+    private func savedCardRow(_ card: SavedCardRecord) -> some View {
+        Button { selectedCardId = card.id } label: {
+            HStack(spacing: 11) {
+                Image(systemName: selectedCardId == card.id
+                      ? "largecircle.fill.circle" : "circle")
+                    .foregroundStyle(DN.green)
+                Text(card.brand.uppercased())
+                    .font(.caption2.bold()).foregroundStyle(.white)
+                    .padding(.horizontal, 8).padding(.vertical, 5)
+                    .background(DN.green, in: RoundedRectangle(cornerRadius: 6))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("···· \(card.last4)").font(.subheadline.bold()).foregroundStyle(DN.ink)
+                    Text("Expires \(card.expMonth)/\(card.expYear)")
+                        .font(.caption).foregroundStyle(DN.muted)
+                }
+                Spacer()
+                if card.isDefault {
+                    Text("Default").font(.caption2.bold()).foregroundStyle(DN.green)
+                        .padding(.horizontal, 9).padding(.vertical, 4)
+                        .background(DN.gold.opacity(0.25), in: Capsule())
+                }
+            }
+            .padding(12)
+            .background(selectedCardId == card.id ? DN.cream : .white,
+                        in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 13)
+                .stroke(selectedCardId == card.id ? DN.green : DN.border,
+                        lineWidth: selectedCardId == card.id ? 1.6 : 1))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var newCardRow: some View {
+        Button { selectedCardId = nil } label: {
+            HStack(spacing: 11) {
+                Image(systemName: selectedCardId == nil
+                      ? "largecircle.fill.circle" : "circle")
+                    .foregroundStyle(DN.green)
+                Image(systemName: "plus.circle.fill").foregroundStyle(DN.green)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Use a new card").font(.subheadline.bold()).foregroundStyle(DN.ink)
+                    Text("Enter card in Stripe sheet, save it for next time")
+                        .font(.caption).foregroundStyle(DN.muted)
+                }
+                Spacer()
+            }
+            .padding(12)
+            .background(selectedCardId == nil ? DN.cream : .white,
+                        in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 13)
+                .stroke(selectedCardId == nil ? DN.green : DN.border,
+                        lineWidth: selectedCardId == nil ? 1.6 : 1))
+        }
+        .buttonStyle(.plain)
     }
 
     private func methodRow(id: String, label: String, system: String) -> some View {

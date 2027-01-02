@@ -1,5 +1,7 @@
 import Foundation
+import UIKit
 import StripeCore
+import StripePayments
 import StripePaymentSheet
 
 /// Real Stripe integration, TEST mode only, through the existing shared
@@ -122,6 +124,65 @@ final class StripeService {
                             configuration: configuration)
     }
 
+    /// Pay with a selected saved card. The server creates the
+    /// PaymentIntent with that owned payment method attached; the SDK
+    /// confirms it here (bank authentication presented if required).
+    /// Caller still verifies on the server before writing paid.
+    func payWithSavedCard(cardId: String,
+                          amountCents: Int,
+                          orderId: String,
+                          branchId: String,
+                          email: String,
+                          name: String) async throws -> StripeSheetData {
+        guard amountCents >= 50 else {
+            throw fail("Stripe minimum is A$0.50. Use Pay at Counter for this total.")
+        }
+        try await configurePublishableKey()
+        let body: [String: Any] = [
+            "amount": amountCents,
+            "currency": "aud",
+            "orderId": orderId,
+            "branchId": branchId,
+            "customer_email": email,
+            "customer_name": name,
+            "paymentMethodId": cardId,
+            "metadata": ["source": "ios_swiftui_saved_card"]
+        ]
+        let json = try await request(path: "/payment-intents", method: "POST",
+                                     body: body, idempotencyKey: UUID().uuidString)
+        guard let clientSecret = json["client_secret"] as? String,
+              let intentId = Self.paymentIntentId(fromClientSecret: clientSecret) else {
+            throw fail("Payment server did not return a payment. No payment was taken.")
+        }
+        let data = StripeSheetData(clientSecret: clientSecret,
+                                   ephemeralKeySecret: nil,
+                                   customerId: json["customer"] as? String,
+                                   paymentIntentId: intentId,
+                                   amountCents: amountCents,
+                                   reference: orderId)
+        let params = STPPaymentIntentParams(clientSecret: clientSecret)
+        params.paymentMethodId = cardId
+        let context = StripeAuthContext()
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            STPPaymentHandler.shared().confirmPayment(params, with: context) { status, _, error in
+                switch status {
+                case .succeeded:
+                    continuation.resume()
+                case .canceled:
+                    continuation.resume(throwing: self.fail(
+                        "Payment cancelled. Nothing was charged and your cart is kept."))
+                case .failed:
+                    continuation.resume(throwing: self.fail(
+                        "Payment failed: \(error?.localizedDescription ?? "card declined"). Nothing was charged."))
+                @unknown default:
+                    continuation.resume(throwing: self.fail(
+                        "Payment could not be completed. Nothing was charged."))
+                }
+            }
+        }
+        return data
+    }
+
     /// Server-side verification: the order is only written as paid when
     /// the server confirms this PaymentIntent succeeded for the exact
     /// amount, currency and reference. A client callback alone is
@@ -215,5 +276,21 @@ enum FirestoreDocId {
     static func make() -> String {
         let chars = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
         return String((0..<20).map { _ in chars.randomElement()! })
+    }
+}
+
+/// Presents bank authentication (3D Secure) for saved-card payments.
+@MainActor
+final class StripeAuthContext: NSObject, STPAuthenticationContext {
+    func authenticationPresentingViewController() -> UIViewController {
+        let scenes = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+        let window = scenes.flatMap(\.windows).first { $0.isKeyWindow }
+            ?? scenes.first?.windows.first
+        var top = window?.rootViewController
+        while let presented = top?.presentedViewController {
+            top = presented
+        }
+        return top ?? UIViewController()
     }
 }

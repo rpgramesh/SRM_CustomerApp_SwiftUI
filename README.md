@@ -186,3 +186,19 @@ Firebase/voice callbacks hop to @MainActor. Marker
   button resends without paying again.
 - Test card: 4000 0003 6000 0006 (AU), any future expiry and CVC.
   Decline test: 4000 0000 0000 0002.
+
+## Saved-card build 13
+- Checkout shows saved cards as selectable rows (brand, last4,
+  expiry, Default badge; default preselected) plus a Use a new card
+  row. Selected saved card is confirmed directly (3D Secure if the
+  bank asks); new card opens Stripe PaymentSheet and can be saved.
+  Both paths are verified on the payment server before the order is
+  written as paid. Still Stripe TEST mode only.
+- ACCOUNT NAME GATE: Ramesh's Stripe screenshot shows the account
+  name "SRM Balloons" with a live-looking balance, not Delhi Nights.
+  The payment server test keys belong to that Stripe account, so
+  test payments appear there. Do NOT switch to live keys until
+  Ramesh explicitly confirms which Stripe account Delhi Nights
+  should use, the correct live publishable/secret keys and webhook
+  are set in Vercel for the Delhi tenant, and the account display
+  name is checked. The app rejects non-test keys until then.
