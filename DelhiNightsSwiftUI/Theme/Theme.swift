@@ -10,7 +10,7 @@ enum DN {
     static let muted = Color(red: 0.42, green: 0.45, blue: 0.43)
     static let cardRadius: CGFloat = 20
     // Visible build marker: proves the parity build is the one running.
-    static let buildMarker = "Compact-reserve build 16"
+    static let buildMarker = "Compact-header build 17"
 }
 
 func aud(_ value: Double) -> String {
@@ -151,14 +151,44 @@ struct VegDot: View {
     }
 }
 
-/// Flutter header: DN logo, search pill, QR, cart + favourite badges, profile.
+/// Compact header (build 17): no top-left logo. Row 1 merges the branch
+/// selector beside QR/cart/favourite/profile (badges kept) with the build
+/// marker; row 2 is the full-width search pill (+ page title when given).
 struct DNHeader: View {
     @EnvironmentObject var store: AppStore
     var title: String? = nil
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Image("DNLogo").resizable().scaledToFit().frame(width: 42, height: 42)
+        VStack(spacing: 7) {
+            HStack(spacing: 9) {
+                Menu {
+                    ForEach(Branch.all) { branch in
+                        Button { store.branch = branch } label: {
+                            Label("Delhi Nights - \(branch.name)",
+                                  systemImage: store.branch.id == branch.id ? "checkmark.circle.fill" : "mappin.circle")
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "mappin.and.ellipse").font(.caption.bold()).foregroundStyle(DN.gold)
+                        Text(store.branch.name).font(.subheadline.bold()).foregroundStyle(.white).lineLimit(1)
+                        Image(systemName: "chevron.down").font(.caption2.bold()).foregroundStyle(DN.gold)
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(.white.opacity(0.14), in: Capsule())
+                    .overlay(Capsule().stroke(DN.gold.opacity(0.55), lineWidth: 1))
+                }
+                Spacer(minLength: 4)
+                Text(DN.buildMarker).font(.caption2.bold()).foregroundStyle(DN.gold).lineLimit(1)
+                Button { store.showQR = true } label: {
+                    Image(systemName: "qrcode").font(.title3.bold()).foregroundStyle(DN.gold)
+                }
+                headerIcon("cart.fill", badge: store.cartCount) { store.showCart = true }
+                headerIcon("heart", badge: store.favourites.count) { store.showFavourites = true }
+                Button { store.showProfile = true } label: {
+                    Image(systemName: "person").font(.title3).foregroundStyle(.white)
+                }
+            }
+            HStack(spacing: 8) {
                 HStack(spacing: 7) {
                     Image(systemName: "magnifyingglass").foregroundStyle(DN.muted)
                     TextField("Search dishes", text: $store.searchText)
@@ -170,23 +200,17 @@ struct DNHeader: View {
                         }
                     }
                 }
-                .padding(.horizontal, 12).padding(.vertical, 10)
+                .padding(.horizontal, 12).padding(.vertical, 9)
                 .background(.white, in: Capsule())
-                Button { store.showQR = true } label: {
-                    Image(systemName: "qrcode").font(.title3.bold()).foregroundStyle(DN.gold)
+                if let title {
+                    Text(title).font(.caption.bold()).foregroundStyle(DN.green)
+                        .padding(.horizontal, 10).padding(.vertical, 7)
+                        .background(DN.gold, in: Capsule())
+                        .lineLimit(1)
                 }
-                headerIcon("cart.fill", badge: store.cartCount) { store.showCart = true }
-                headerIcon("heart", badge: store.favourites.count) { store.showFavourites = true }
-                Button { store.showProfile = true } label: {
-                    Image(systemName: "person").font(.title3).foregroundStyle(.white)
-                }
-            }
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            if let title {
-                Text(title).font(.headline).foregroundStyle(.white)
-                    .padding(.bottom, 10)
             }
         }
+        .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 9)
         .background(DN.green)
         .overlay(alignment: .bottom) { Rectangle().fill(DN.gold).frame(height: 1.5) }
     }
@@ -202,32 +226,6 @@ struct DNHeader: View {
                         .offset(x: 7, y: -6)
                 }
             }
-        }
-    }
-}
-
-/// Flutter branch bar: pin, "Delhi Nights - Cobblebank", chevron.
-struct BranchBar: View {
-    @EnvironmentObject var store: AppStore
-    var body: some View {
-        Menu {
-            ForEach(Branch.all) { branch in
-                Button { store.branch = branch } label: {
-                    Label("Delhi Nights - \(branch.name)",
-                          systemImage: store.branch.id == branch.id ? "checkmark.circle.fill" : "mappin.circle")
-                }
-            }
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "mappin.and.ellipse").foregroundStyle(DN.gold)
-                Text("Delhi Nights - \(store.branch.name)")
-                    .font(.subheadline.bold()).foregroundStyle(.white)
-                Spacer()
-                Text(DN.buildMarker).font(.caption2.bold()).foregroundStyle(DN.gold)
-                Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(DN.gold)
-            }
-            .padding(.horizontal, 16).padding(.vertical, 11)
-            .background(DN.green)
         }
     }
 }

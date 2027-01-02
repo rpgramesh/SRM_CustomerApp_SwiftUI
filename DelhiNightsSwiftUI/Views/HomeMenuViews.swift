@@ -127,7 +127,6 @@ struct HomeView: View {
     var body: some View {
         VStack(spacing: 0) {
             DNHeader()
-            BranchBar()
             if segment != "Menu" {
                 segmentBar.padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 4)
             }
